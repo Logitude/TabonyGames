@@ -418,6 +418,10 @@
                 'src': "{% static 'public/Nations/cards/Turmoil.jpg' %}",
                 'image': null
             },
+            'zoomed_Turmoil': {
+                'src': "{% static 'public/Nations/cards_zoomed/Turmoil.jpg' %}",
+                'image': null
+            },
             'BlankBM': {
                 'src': "{% static 'public/Nations/BlankBM.png' %}",
                 'image': null
@@ -1014,6 +1018,10 @@
                 zoomed = true;
                 function draw_zoomed_card() {
                     var image = images[image_name]['image'];
+                    if (!(image.image_loaded || image.image_load_failure)) {
+                        setTimeout(draw_zoomed_card, 100);
+                        return;
+                    }
                     if (image.image_load_failure) {
                         images[image_name]['image'] = document.createElement('canvas');
                         image = images[image_name]['image'];
@@ -1040,39 +1048,7 @@
                     draw.fillRect(0, 0, game_canvas.width, game_canvas.height);
                     draw.drawImage(image, upper_left_x, upper_left_y);
                 }
-                if (!images[image_name]) {
-                    images[image_name] = {'src': zoomed_cards_path + '/' + card + '.jpg', 'image': null};
-                    var image_info = images[image_name];
-                    var image = new Image();
-                    image_info['image'] = image;
-                    image.image_loaded = false;
-                    image.image_load_failure = false;
-                    image.image_load_timeout = 100;
-                    image.addEventListener('load', (event) =>
-                        {
-                            event.target.image_loaded = true;
-                            draw_zoomed_card();
-                        }
-                    );
-                    image.addEventListener('error', (event) =>
-                        {
-                            event.target.image_load_timeout *= 10;
-                            const this_image = event.target;
-                            const timeout = this_image.image_load_timeout;
-                            if (timeout > 100000) {
-                                this_image.image_load_failure = true;
-                            } else {
-                                const retry_loading_image = function () {
-                                    this_image.src = this_image.src;
-                                };
-                                setTimeout(retry_loading_image, timeout);
-                            }
-                        }
-                    );
-                    image.setAttribute('src', image_info['src']);
-                } else {
-                    draw_zoomed_card();
-                }
+                draw_zoomed_card();
             };
             return zoom_function;
         }
@@ -1351,8 +1327,6 @@
             'Points': 'Point'
         };
         var player_to_color = null;
-
-        var downloading_images = false;
 
         var match_socket = null;
         var match_socket_connecting = false;
@@ -1854,7 +1828,6 @@
         );
 
         function start_loading_images() {
-            downloading_images = true;
             for (var image_name in images) {
                 var image_info = images[image_name];
                 if (!image_info['image']) {
@@ -1866,7 +1839,6 @@
                     image.addEventListener('load', (event) =>
                         {
                             event.target.image_loaded = true;
-                            draw_if_loaded();
                         }
                     );
                     image.addEventListener('error', (event) =>
@@ -1876,7 +1848,6 @@
                             const timeout = this_image.image_load_timeout;
                             if (timeout > 100000) {
                                 this_image.image_load_failure = true;
-                                draw_if_loaded();
                             } else {
                                 const retry_loading_image = function () {
                                     this_image.src = this_image.src;
@@ -1924,7 +1895,7 @@
             const image = images[image_name]['image'];
             update_height(game_canvas, y + image.height);
             var draw = game_canvas.draw_canvas.getContext('2d');
-            if (zooming) {
+            if (zooming && !image_name.endsWith('_S_GE')) {
                 var card = image_name;
                 if (card.endsWith('_GE')) {
                     card = card.slice(0, -3);
@@ -3055,7 +3026,7 @@
                         draw.fillStyle = player_color_codes[player_to_color[player]];
                         bordered_fill_rect(outline_box);
                         draw_image(global_effect, box[0], box[1]);
-                        if (!zooming) {
+                        if (!zooming || global_effect.endsWith('_S_GE')) {
                             hitboxes.push({
                                 'box': outline_box,
                                 'move': null,
@@ -3132,11 +3103,11 @@
         }
 
         function draw_if_loaded() {
-            var all_loaded_or_failed = true;
+            var all_images_loaded = true;
             for (var image_name in images) {
                 var image = images[image_name]['image'];
-                if (!(image.image_loaded || image.image_load_failure)) {
-                    all_loaded_or_failed = false;
+                if (!image_name.startsWith('zoomed_') && !(image.image_loaded || image.image_load_failure)) {
+                    all_images_loaded = false;
                     break;
                 }
                 if (image.image_load_failure) {
@@ -3148,8 +3119,7 @@
             }
             var message = '';
             var can_join = false;
-            if (all_loaded_or_failed) {
-                downloading_images = false;
+            if (all_images_loaded) {
                 if (state) {
                     if (drawn_once) {
                         draw_state();
@@ -3168,6 +3138,7 @@
             } else {
                 if (drawn_once) {
                     position_logs();
+                    setTimeout(draw_if_loaded, 100);
                     return;
                 } else {
                     message = 'Downloading images...';
@@ -3243,10 +3214,13 @@
             game_canvas.height = Math.floor(canvas_height * scale);
             game_canvas.getContext('2d').drawImage(game_canvas.draw_canvas, 0, 0, canvas_width, canvas_height, 0, 0, game_canvas.width, game_canvas.height);
             game_canvas.draw_canvas = null;
-            if (all_loaded_or_failed && state) {
+            if (all_images_loaded && state) {
                 setTimeout(draw_state, 1);
             } else {
                 position_logs();
+                if (!drawn_once) {
+                    setTimeout(draw_if_loaded, 100);
+                }
             }
         }
 
@@ -3437,6 +3411,7 @@
                 const card = all_cards[i];
                 if (!images[card]) {
                     images[card] = {'src': cards_path + '/' + card + '.jpg', 'image': null};
+                    images['zoomed_' + card] = {'src': zoomed_cards_path + '/' + card + '.jpg', 'image': null};
                     new_image = true;
                 }
             }
@@ -3444,6 +3419,11 @@
                 const global_effect = global_effects[i][0];
                 if (!images[global_effect]) {
                     images[global_effect] = {'src': global_effects_path + '/' + global_effect + '.jpg', 'image': null};
+                    new_image = true;
+                }
+                if (!global_effect.endsWith('_S_GE') && !images['zoomed_' + global_effect.slice(0, -3)]) {
+                    const card = global_effect.slice(0, -3);
+                    images['zoomed_' + card] = {'src': zoomed_cards_path + '/' + card + '.jpg', 'image': null};
                     new_image = true;
                 }
             }
