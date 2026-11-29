@@ -58,6 +58,9 @@
                 <button id="button-scale-60" class="btn btn-primary">Scale 60%</button>
             </div>
             <div class="col col-md-auto">
+                <button id="button-scale-67" class="btn btn-primary">Scale 2/3</button>
+            </div>
+            <div class="col col-md-auto">
                 <button id="button-scale-75" class="btn btn-primary">Scale 75%</button>
             </div>
             <div class="col col-md-auto">
@@ -65,7 +68,7 @@
             </div>
             <div class="col col-md-auto">
                 <button id="button-scale-custom" class="btn btn-primary">Scale Custom %:</button>
-                <input type="text" id="custom-scale" placeholder="60" style="width: 70px;">
+                <input type="text" id="custom-scale" placeholder="66.66666666667" style="width: 70px;">
             </div>
         </div>
         <div class="row row-cols-1">
@@ -1631,7 +1634,7 @@
 
         var canvas_width = player_count < 6 ? 1930 : 2110;
         var canvas_height = 60;
-        var scale = 0.6;
+        var scale = 2.0 / 3.0;
         function set_scale(new_scale) {
             custom_scale = document.getElementById('custom-scale');
             custom_scale.value = '';
@@ -1655,6 +1658,11 @@
         document.getElementById('button-scale-60').addEventListener('click', (event) =>
             {
                 set_scale(0.60);
+            }
+        );
+        document.getElementById('button-scale-67').addEventListener('click', (event) =>
+            {
+                set_scale(2.0 / 3.0);
             }
         );
         document.getElementById('button-scale-75').addEventListener('click', (event) =>
@@ -1704,7 +1712,7 @@
                     custom_scale_input = document.getElementById('custom-scale');
                     scale = cookie_value;
                     if (scale == 'null') {
-                        scale = 0.6;
+                        scale = 2.0 / 3.0;
                     }
                     custom_scale_input.placeholder = scale * 100;
                 }
