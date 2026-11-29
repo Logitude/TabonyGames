@@ -118,6 +118,10 @@
             'Yellow': '#000000'
         };
         var images = {
+            'Zoom': {
+                'src': "{% static 'public/Nations/Zoom.png' %}",
+                'image': null
+            },
             'Board': {
                 'src': "{% static 'public/Nations/Board.jpg' %}",
                 'image': null
@@ -424,6 +428,7 @@
             }
         };
         const cards_path = "{% static 'public/Nations/cards' %}";
+        const zoomed_cards_path = "{% static 'public/Nations/cards_zoomed' %}";
         const nations_path = "{% static 'public/Nations/nations' %}";
         const global_effects_path = "{% static 'public/Nations/global' %}";
         const board_box = [0, 0, 1930, 972];
@@ -436,6 +441,7 @@
             'Book': [47, 48]
         }
         const board_boxes = {
+            'Zoom': [28, 32, 60, 60],
             'Round1': [73, 158, 53, 48],
             'Round2': [147, 158, 53, 48],
             'Round3': [273, 158, 53, 48],
@@ -991,6 +997,86 @@
             }
         }
 
+        var zooming = false;
+        var zoomed = false;
+
+        function toggle_zoom() {
+            zooming = !zooming;
+            zoomed = false;
+            update_state();
+        }
+
+        function get_zoom(card) {
+            const image_name = 'zoomed_' + card;
+            const zoom_function = function (unscaled_x, unscaled_y) {
+                const x = scale * unscaled_x;
+                const y = scale * unscaled_y;
+                zoomed = true;
+                function draw_zoomed_card() {
+                    var image = images[image_name]['image'];
+                    if (image.image_load_failure) {
+                        images[image_name]['image'] = document.createElement('canvas');
+                        image = images[image_name]['image'];
+                        image.image_loaded = true;
+                        image.image_load_failure = false;
+                    }
+                    var game_canvas = document.getElementById('game');
+                    var upper_left_x = x - Math.floor(image.width / 2);
+                    var upper_left_y = y - Math.floor(image.height / 2);
+                    if (upper_left_x + image.width > game_canvas.width) {
+                        upper_left_x = game_canvas.width - image.width;
+                    }
+                    if (upper_left_y + image.height > game_canvas.height) {
+                        upper_left_y = game_canvas.height - image.height;
+                    }
+                    if (upper_left_x < 0) {
+                        upper_left_x = 0;
+                    }
+                    if (upper_left_y < 0) {
+                        upper_left_y = 0;
+                    }
+                    var draw = game_canvas.getContext('2d');
+                    draw.fillStyle = '#cccccc88';
+                    draw.fillRect(0, 0, game_canvas.width, game_canvas.height);
+                    draw.drawImage(image, upper_left_x, upper_left_y);
+                }
+                if (!images[image_name]) {
+                    images[image_name] = {'src': zoomed_cards_path + '/' + card + '.jpg', 'image': null};
+                    var image_info = images[image_name];
+                    var image = new Image();
+                    image_info['image'] = image;
+                    image.image_loaded = false;
+                    image.image_load_failure = false;
+                    image.image_load_timeout = 100;
+                    image.addEventListener('load', (event) =>
+                        {
+                            event.target.image_loaded = true;
+                            draw_zoomed_card();
+                        }
+                    );
+                    image.addEventListener('error', (event) =>
+                        {
+                            event.target.image_load_timeout *= 10;
+                            const this_image = event.target;
+                            const timeout = this_image.image_load_timeout;
+                            if (timeout > 100000) {
+                                this_image.image_load_failure = true;
+                            } else {
+                                const retry_loading_image = function () {
+                                    this_image.src = this_image.src;
+                                };
+                                setTimeout(retry_loading_image, timeout);
+                            }
+                        }
+                    );
+                    image.setAttribute('src', image_info['src']);
+                } else {
+                    draw_zoomed_card();
+                }
+            };
+            return zoom_function;
+        }
+
         var marked_cards = {};
 
         var global_effects = [];
@@ -999,19 +1085,19 @@
         var follow_boards = true;
         var show_player_board = '';
 
-        function toggle_show_boards() {
+        function toggle_show_boards(x, y) {
             show_boards = !show_boards;
             update_state();
         }
 
-        function set_show_all_boards() {
+        function set_show_all_boards(x, y) {
             show_boards = true;
             follow_boards = false;
             show_player_board = '';
             update_state();
         }
 
-        function set_follow_boards() {
+        function set_follow_boards(x, y) {
             show_boards = true;
             follow_boards = true;
             show_player_board = '';
@@ -1020,7 +1106,7 @@
 
         function get_show_board(player) {
             const player_to_show = player;
-            const show_board_function = function () {
+            const show_board_function = function (x, y) {
                 show_boards = true;
                 follow_boards = false;
                 show_player_board = player_to_show;
@@ -1031,7 +1117,7 @@
 
         function get_click_progress_board(progress_board_location) {
             const location = progress_board_location;
-            const click_progress_board = function () {
+            const click_progress_board = function (x, y) {
                 if (state === null) {
                     return;
                 }
@@ -1578,6 +1664,7 @@
             scale = new_scale;
             custom_scale.placeholder = scale * 100;
             update_cookie();
+            zoomed = false;
             draw_if_loaded();
         }
         function set_custom_scale() {
@@ -1769,9 +1856,9 @@
         function start_loading_images() {
             downloading_images = true;
             for (var image_name in images) {
-                image_info = images[image_name];
+                var image_info = images[image_name];
                 if (!image_info['image']) {
-                    image = new Image();
+                    var image = new Image();
                     image_info['image'] = image;
                     image.image_loaded = false;
                     image.image_load_failure = false;
@@ -1837,6 +1924,30 @@
             const image = images[image_name]['image'];
             update_height(game_canvas, y + image.height);
             var draw = game_canvas.draw_canvas.getContext('2d');
+            if (zooming) {
+                var card = image_name;
+                if (card.endsWith('_GE')) {
+                    card = card.slice(0, -3);
+                }
+                if (card == 'TurmoilBig') {
+                    card = 'Turmoil';
+                }
+                if (card == 'Turmoil' || (card != 'K_S_Nerf' && card in abbrs)) {
+                    const saved_fillStyle = draw.fillStyle;
+                    const box = [x - 6, y - 6, image.width + 12, image.height + 12];
+                    draw.fillStyle = '#000000';
+                    draw.fillRect(...box);
+                    draw.fillStyle = '#ffffff';
+                    draw.fillRect(x - 3, y - 3, image.width + 6, image.height + 6);
+                    draw.fillStyle = saved_fillStyle;
+                    hitboxes.push({
+                        'box': box,
+                        'move': null,
+                        'function': get_zoom(card),
+                        'enabled': true
+                    });
+                }
+            }
             draw.drawImage(image, x, y);
         }
 
@@ -1899,7 +2010,10 @@
                 stroke_rect_and_update_height(game_canvas, box);
                 draw = game_canvas.draw_canvas.getContext('2d');
             }
-            function highlight_action(box) {
+            function action_hitbox(box, move, func) {
+                if (zooming) {
+                    return;
+                }
                 const saved_lineWidth = draw.lineWidth;
                 const saved_strokeStyle = draw.strokeStyle;
                 const highlight_box = [box[0] - 1, box[1] - 1, box[2] + 2, box[3] + 2];
@@ -1911,6 +2025,12 @@
                 draw.strokeStyle = saved_strokeStyle;
                 draw.setLineDash([]);
                 draw = game_canvas.draw_canvas.getContext('2d');
+                hitboxes.push({
+                    'box': box,
+                    'move': move,
+                    'function': func,
+                    'enabled': true
+                });
             }
             function draw_text(text, x, y) {
                 draw_text_no_height_update(game_canvas, text, x, y);
@@ -2017,7 +2137,7 @@
                 const current_player = state['next_move_player'];
                 const player_is_next = current_player == username;
                 const active_player = (player_is_next || is_superuser) && !replaying;
-                const enable_hitboxes = active_player && player == current_player;
+                const enable_hitboxes = active_player && player == current_player && !zooming;
                 const options = state['next_move_options'];
                 const player_info = state['players'][player];
                 const nation = player_info['nation'];
@@ -2068,21 +2188,9 @@
                             draw_image(card, zhu_xi_box[0], zhu_xi_box[1]);
                             slide_up = 28;
                             if (enable_hitboxes && options.includes(abbrs[card])) {
-                                highlight_action(zhu_xi_box);
-                                hitboxes.push({
-                                    'box': zhu_xi_box,
-                                    'move': abbrs[card],
-                                    'function': null,
-                                    'enabled': true
-                                });
+                                action_hitbox(zhu_xi_box, abbrs[card], null);
                             } else if (active_player && options.includes('Buy "' + abbrs[card] + '"')) {
-                                highlight_action(zhu_xi_box);
-                                hitboxes.push({
-                                    'box': zhu_xi_box,
-                                    'move': 'Buy "' + abbrs[card] + '"',
-                                    'function': null,
-                                    'enabled': true
-                                });
+                                action_hitbox(zhu_xi_box, 'Buy "' + abbrs[card] + '"', null);
                             }
                         }
                         card = player_info['cards'][card]['covered_by'];
@@ -2097,21 +2205,9 @@
                     }
                     if (enable_hitboxes && (options.includes(slot) || (card && options.includes(abbrs[card])))) {
                         const move = (card && options.includes(abbrs[card])) ? abbrs[card] : slot;
-                        highlight_action(card_box);
-                        hitboxes.push({
-                            'box': card_box,
-                            'move': move,
-                            'function': null,
-                            'enabled': true
-                        });
+                        action_hitbox(card_box, move, null);
                     } else if (active_player && options.includes('Buy "' + abbrs[card] + '"')) {
-                        highlight_action(card_box);
-                        hitboxes.push({
-                            'box': card_box,
-                            'move': 'Buy "' + abbrs[card] + '"',
-                            'function': null,
-                            'enabled': true
-                        });
+                        action_hitbox(card_box, 'Buy "' + abbrs[card] + '"', null);
                     }
                     if (card) {
                         const card_info = player_info['cards'][card];
@@ -2124,13 +2220,7 @@
                         const special_option = 'Special of "' + abbrs[card] + '"';
                         const deploy_option = 'Deploy to ' + slot;
                         if (enable_hitboxes && options.includes(special_option)) {
-                            highlight_action(card_box);
-                            hitboxes.push({
-                                'box': card_box,
-                                'move': special_option,
-                                'function': null,
-                                'enabled': true
-                            });
+                            action_hitbox(card_box, special_option, null);
                         }
                         if (enable_hitboxes && options.includes(deploy_option)) {
                             const deploy_box = [box[0] + 16, box[1] + 139, 35, 42];
@@ -2166,13 +2256,7 @@
                             draw_image('ArchitectMedium', architects_box[0], architects_box[1]);
                             draw_text(private, architects_box[0] + 20, architects_box[1] + 23);
                             if (enable_hitboxes && options.includes(private_option)) {
-                                highlight_action(card_box);
-                                hitboxes.push({
-                                    'box': card_box,
-                                    'move': private_option,
-                                    'function': null,
-                                    'enabled': true
-                                });
+                                action_hitbox(card_box, private_option, null);
                             }
                         }
                         if (architects) {
@@ -2220,13 +2304,7 @@
                     }
                     const move = worker_cost + ' [Worker]';
                     if (enable_hitboxes && options.includes(move)) {
-                        highlight_action(worker_pool_box);
-                        hitboxes.push({
-                            'box': worker_pool_box,
-                            'move': move,
-                            'function': null,
-                            'enabled': true
-                        });
+                        action_hitbox(worker_pool_box, move, null);
                     }
                 }
                 if (extra_workers) {
@@ -2236,13 +2314,7 @@
                     draw_image('Worker' + player_color, extra_workers_box[0], extra_workers_box[1]);
                     draw_text(extra_workers, extra_workers_box[0] + 30, extra_workers_box[1] + 33);
                     if (enable_hitboxes && options.includes('[Worker]')) {
-                        highlight_action(extra_workers_box);
-                        hitboxes.push({
-                            'box': extra_workers_box,
-                            'move': '[Worker]',
-                            'function': null,
-                            'enabled': true
-                        });
+                        action_hitbox(extra_workers_box, '[Worker]', null);
                     }
                 }
                 if (turmoil) {
@@ -2279,13 +2351,7 @@
                         dynasty_box = [player_info_box[0] + 10 + i * 170, player_info_box[1] + 10, card_width, card_height];
                         draw_image(dynasty, dynasty_box[0], dynasty_box[1]);
                         if (enable_hitboxes && options.includes(dynasty_option)) {
-                            highlight_action(dynasty_box);
-                            hitboxes.push({
-                                'box': dynasty_box,
-                                'move': dynasty_option,
-                                'function': null,
-                                'enabled': true
-                            });
+                            action_hitbox(dynasty_box, dynasty_option, null);
                         }
                     }
                 }
@@ -2417,12 +2483,18 @@
             hitboxes = [];
             draw.fillStyle = background_color;
             draw.fillRect(0, 0, canvas_width, canvas_height);
+            draw.font = '40px sans-serif';
+            draw.lineWidth = 7;
+            draw.fillStyle = '#ffffff';
+            draw.strokeStyle = '#000000';
+            draw.textBaseline = 'middle';
+            draw.textAlign = 'center';
             const round = state['round'];
             const options = state['next_move_options'];
             const current_player = state['next_move_player'];
             const player_is_next = current_player == username;
             const active_player = (player_is_next || is_superuser) && !replaying;
-            const enable_hitboxes = active_player;
+            const enable_hitboxes = active_player && !zooming;
             const progress_board = state['progress_board'];
             const architects = state['architects'];
             const turmoil = state['turmoil'];
@@ -2437,6 +2509,28 @@
                 }
             }
             draw_image('Board', board_box[0], vertical_offset + board_box[1]);
+            var zoom_box = [...board_boxes['Zoom']];
+            zoom_box[1] += vertical_offset;
+            if (zooming) {
+                draw.fillStyle = '#000000';
+                fill_rect([zoom_box[0] - 4, zoom_box[1] - 4, zoom_box[2] + 7, zoom_box[3] + 7]);
+                draw.fillStyle = '#ffffff';
+                fill_rect([zoom_box[0] - 1, zoom_box[1] - 1, zoom_box[2] + 1, zoom_box[3] + 1]);
+            }
+            draw_image('Zoom', zoom_box[0], zoom_box[1]);
+            hitboxes.push({
+                'box': zoom_box,
+                'move': null,
+                'function': toggle_zoom,
+                'enabled': true
+            });
+            draw.font = '32px sans-serif';
+            draw.textBaseline = 'top';
+            draw.textAlign = 'left';
+            draw_text('^ New Zoom Feature!', zoom_box[0] + 18, zoom_box[1] + 69);
+            draw.font = '40px sans-serif';
+            draw.textBaseline = 'middle';
+            draw.textAlign = 'center';
             if (round >= 1) {
                 var round_box = [...board_boxes['Round' + round]];
                 round_box[1] += vertical_offset;
@@ -2451,24 +2545,12 @@
                 const player_token = (passed ? 'Passed' : '') + 'Player' + player_color + (player_symbols ? 'Symbol' : '');
                 draw_image(player_token, player_box[0], player_box[1]);
             }
-            draw.font = '40px sans-serif';
-            draw.lineWidth = 7;
-            draw.fillStyle = '#ffffff';
-            draw.strokeStyle = '#000000';
-            draw.textBaseline = 'middle';
-            draw.textAlign = 'center';
             if (architects) {
                 var architects_box = [...board_boxes['Architects']];
                 architects_box[1] += vertical_offset;
                 draw_image('ArchitectBig', architects_box[0], architects_box[1]);
                 if (enable_hitboxes && options.includes('Hire')) {
-                    highlight_action(architects_box);
-                    hitboxes.push({
-                        'box': architects_box,
-                        'move': 'Hire',
-                        'function': null,
-                        'enabled': true
-                    });
+                    action_hitbox(architects_box, 'Hire', null);
                 }
                 draw_text(architects, architects_box[0] + 32, architects_box[1] + 37);
             }
@@ -2477,13 +2559,7 @@
                 turmoil_box[1] += vertical_offset;
                 draw_image('TurmoilBig', turmoil_box[0], turmoil_box[1]);
                 if (enable_hitboxes && options.includes('Turmoil')) {
-                    highlight_action(turmoil_box);
-                    hitboxes.push({
-                        'box': turmoil_box,
-                        'move': 'Turmoil',
-                        'function': null,
-                        'enabled': true
-                    });
+                    action_hitbox(turmoil_box, 'Turmoil', null);
                 }
                 draw_text(turmoil, turmoil_box[0] + 50, turmoil_box[1] + 77);
             }
@@ -2510,13 +2586,7 @@
                 box[1] += vertical_offset;
                 draw_image(card, box[0], box[1]);
                 if (enable_hitboxes && progress_board_hitboxes.includes(progress_board_location)) {
-                    highlight_action(box);
-                    hitboxes.push({
-                        'box': box,
-                        'move': null,
-                        'function': get_click_progress_board(progress_board_location),
-                        'enabled': true
-                    });
+                    action_hitbox(box, null, get_click_progress_board(progress_board_location));
                 }
                 if (card in marked_cards) {
                     const number_of_markers = marked_cards[card];
@@ -2725,7 +2795,7 @@
                 const color = button_info['color'];
                 const text_color = button_info['text_color'];
                 const font_size = button_info['font_size'];
-                const enabled = button_info['enabled'];
+                const enabled = button_info['enabled'] && !zooming;
                 const fill_color = enabled ? color : disabled_background_color;
                 const mid_x = Math.floor(box[0] + box[2] / 2);
                 const mid_y = Math.floor(box[1] + box[3] / 2);
@@ -2897,13 +2967,7 @@
                         draw.fillText(text, mid_x, mid_y);
                     }
                     if (enable_hitboxes) {
-                        highlight_action(box);
-                        hitboxes.push({
-                            'box': box,
-                            'move': option_info['move'],
-                            'function': null,
-                            'enabled': option_info['enabled']
-                        });
+                        action_hitbox(box, option_info['move'], null);
                     }
                     option_offset += box[2] + 20;
                 }
@@ -2946,22 +3010,16 @@
                     draw.fillText(points, box[0] + 1251, box[1] + 626);
                     draw.fillText(workers, box[0] + 1327, box[1] + 626);
                     if (enable_hitboxes && options.includes(nation)) {
-                        highlight_action(box);
-                        hitboxes.push({
-                            'box': box,
-                            'move': nation,
-                            'function': null,
-                            'enabled': true
-                        });
+                        action_hitbox(box, nation, null);
                     }
                     vertical_offset += player_board_size[1] + 20;
                 }
             } else {
-                var event_options = options.length > 0;
+                var event_options = false;
                 for (var i = 0; i < options.length; i++) {
                     const option = options[i];
-                    if (!event_card_abbrs[option]) {
-                        event_options = false;
+                    if (event_card_abbrs[option]) {
+                        event_options = true;
                         break;
                     }
                 }
@@ -2973,13 +3031,7 @@
                         const box = [event_box[0] + i * (card_width + 20), event_box[1], event_box[2], event_box[3]];
                         draw_image(card, box[0], box[1]);
                         if (enable_hitboxes) {
-                            highlight_action(box);
-                            hitboxes.push({
-                                'box': box,
-                                'move': option,
-                                'function': null,
-                                'enabled': true
-                            });
+                            action_hitbox(box, option, null);
                         }
                     }
                     vertical_offset += card_height + 20;
@@ -3003,12 +3055,14 @@
                         draw.fillStyle = player_color_codes[player_to_color[player]];
                         bordered_fill_rect(outline_box);
                         draw_image(global_effect, box[0], box[1]);
-                        hitboxes.push({
-                            'box': outline_box,
-                            'move': null,
-                            'function': get_show_board(player),
-                            'enabled': true
-                        });
+                        if (!zooming) {
+                            hitboxes.push({
+                                'box': outline_box,
+                                'move': null,
+                                'function': get_show_board(player),
+                                'enabled': true
+                            });
+                        }
                         horizontal_offset += 125;
                     }
                     vertical_offset += 120;
@@ -3044,7 +3098,7 @@
                 const color = resign_button['color'];
                 const text_color = resign_button['text_color'];
                 var font_size = resign_button['font_size'];
-                const enabled = resign_button['enabled'];
+                const enabled = resign_button['enabled'] && !zooming;
                 const fill_color = enabled ? color : disabled_background_color;
                 const mid_x = Math.floor(box[0] + box[2] / 2);
                 const mid_y = Math.floor(box[1] + box[3] / 2);
@@ -3165,7 +3219,7 @@
                         'enabled': true
                     });
                 }
-                draw_join_button([500, vertical_offset, 210, 60], selected_join_option >= 0 ? '#90f090' : '#c0c0c0', 'Confirm', join_or_decline);
+                draw_join_button([500, vertical_offset, 210, 60], selected_join_option >= 0 ? '#90f090' : '#c0c0c0', 'Confirm', join_or_decline, false);
                 if (growth_resources > 0) {
                     update_height(game_canvas, vertical_offset + 80 + 10);
                     draw_join_button([10, vertical_offset, 150, 60], '#ff6622', 'Join!', get_select_join(growth_resources), selected_join_option == growth_resources);
@@ -3203,7 +3257,7 @@
             const current_player = state['next_move_player'];
             const player_is_next = current_player == username;
             const active_player = (player_is_next || is_superuser) && !replaying;
-            const enable_hitboxes = active_player;
+            const enable_hitboxes = active_player && !zooming;
             const options = state['next_move_options'];
             const players = state['first_round_player_order'];
             const event = state['event'];
@@ -3278,7 +3332,7 @@
                             'text': option,
                             'move': option,
                             'function': null,
-                            'enabled': true
+                            'enabled': enable_hitboxes
                         };
                         num_option_buttons++;
                     }
@@ -3404,6 +3458,12 @@
 
         document.getElementById('game').addEventListener('click', (event) =>
             {
+                if (zoomed) {
+                    zooming = true;
+                    zoomed = false;
+                    update_state();
+                    return;
+                }
                 if (hitboxes === null) {
                     return;
                 }
@@ -3426,7 +3486,7 @@
                                 send_message({'move': hitbox['move']});
                             }
                         } else {
-                            hitbox['function']();
+                            hitbox['function'](x, y);
                         }
                         return;
                     }
