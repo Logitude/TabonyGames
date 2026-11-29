@@ -27,6 +27,8 @@ DEBUG = not IN_PRODUCTION
 
 if IN_PRODUCTION:
     ALLOWED_HOSTS = ['games.tabony.net', '208.113.131.91', '[2607:f298:5:101d:f816:3eff:fee7:bea6]']
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    CSRF_TRUSTED_ORIGINS = ['https://games.tabony.net']
 else:
     ALLOWED_HOSTS = ['127.0.0.1', '192.168.1.6']
 
