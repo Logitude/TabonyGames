@@ -86,6 +86,8 @@
     {{ player_preferences.colors | json_script:"player-color-preferences" }}
     {{ player_preferences.symbols | json_script:"player-symbols" }}
     {{ abbrs | json_script:"card-abbrs" }}
+    {{ all_colonies | json_script:"card-colonies" }}
+    {{ all_colony_requirement_modifiers | json_script:"card-colony-requirement-modifiers" }}
     <script>
         const match_id = JSON.parse(document.getElementById('match-id').textContent);
         const player_count = JSON.parse(document.getElementById('player-count').textContent);
@@ -95,6 +97,8 @@
         const player_color_preferences = JSON.parse(document.getElementById('player-color-preferences').textContent).split(', ');
         const player_symbols = JSON.parse(document.getElementById('player-symbols').textContent);
         const abbrs = JSON.parse(document.getElementById('card-abbrs').textContent);
+        const all_colonies = JSON.parse(document.getElementById('card-colonies').textContent);
+        const all_colony_requirement_modifiers = JSON.parse(document.getElementById('card-colony-requirement-modifiers').textContent);
 
         const websocket_prefix = {% if IN_PRODUCTION %}'wss://'{% else %}'ws://'{% endif %};
         const background_color = '#fff8dc';
@@ -1059,6 +1063,7 @@
         var marked_cards = {};
 
         var global_effects = [];
+        var modified_colony_requirements = [];
 
         var show_boards = true;
         var follow_boards = true;
@@ -2564,6 +2569,24 @@
                 var box = [...board_boxes[progress_board_location]];
                 box[1] += vertical_offset;
                 draw_image(card, box[0], box[1]);
+                if (modified_colony_requirements.length && all_colonies.includes(card)) {
+                    draw.font = '30px sans-serif';
+                    draw.lineWidth = 5;
+                    draw.textBaseline = 'bottom';
+                    draw.textAlign = 'left';
+                    var offset = 73;
+                    for (var i = 0; i < modified_colony_requirements.length; i++) {
+                        const player = modified_colony_requirements[i];
+                        draw.fillStyle = player_color_codes[player_to_color[player]];
+                        draw_text('*', box[0] + offset, box[1] + 206);
+                        offset += 17;
+                    }
+                    draw.font = '40px sans-serif';
+                    draw.lineWidth = 7;
+                    draw.fillStyle = '#ffffff';
+                    draw.textBaseline = 'middle';
+                    draw.textAlign = 'center';
+                }
                 if (enable_hitboxes && progress_board_hitboxes.includes(progress_board_location)) {
                     action_hitbox(box, null, get_click_progress_board(progress_board_location));
                 }
@@ -3378,6 +3401,7 @@
                 const card = progress_board[progress_board_location];
                 all_cards.push(card);
             }
+            modified_colony_requirements = [];
             for (var i = 0; i < players.length; i++) {
                 const player = players[i];
                 const player_info = state['players'][player];
@@ -3401,11 +3425,8 @@
                     if (card && cards[card]['global']) {
                         global_effects.push([card + '_GE', player]);
                     }
-                }
-                for (var j = 0; j < dynasties.length; j++) {
-                    const dynasty = dynasties[j];
-                    if (dynasty) {
-                        all_cards.push(dynasty);
+                    if (card && !dynasties.includes(card) && all_colony_requirement_modifiers.includes(card)) {
+                        modified_colony_requirements.push(player);
                     }
                 }
             }

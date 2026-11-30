@@ -349,7 +349,9 @@ def match(request, pk):
         'turns': number_of_turns(request.user),
         'match': match_properties,
         'player_preferences': preferences,
-        'abbrs': nations.abbr.abbrs
+        'abbrs': nations.abbr.abbrs,
+        'all_colonies': nations.abbr.all_colonies,
+        'all_colony_requirement_modifiers': nations.abbr.all_colony_requirement_modifiers
     })
 
 def tournaments(request):
