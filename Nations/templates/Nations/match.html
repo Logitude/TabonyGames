@@ -2573,7 +2573,7 @@
                 box[1] += vertical_offset;
                 draw_image(card, box[0], box[1]);
                 if (modified_colony_requirements.length && all_colonies.includes(card)) {
-                    draw.font = '30px sans-serif';
+                    draw.font = 'bold 30px sans-serif';
                     draw.lineWidth = 5;
                     draw.textBaseline = 'bottom';
                     draw.textAlign = 'left';
@@ -2581,7 +2581,7 @@
                     for (var i = 0; i < modified_colony_requirements.length; i++) {
                         const player = modified_colony_requirements[i];
                         draw.fillStyle = player_color_codes[player_to_color[player]];
-                        draw_text('*', box[0] + offset, box[1] + 206);
+                        draw_text('*', box[0] + offset, box[1] + 207);
                         offset += 17;
                     }
                     draw.font = '40px sans-serif';
