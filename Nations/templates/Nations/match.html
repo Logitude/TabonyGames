@@ -2536,6 +2536,9 @@
                 if (enable_hitboxes && options.includes('Hire')) {
                     action_hitbox(architects_box, 'Hire', null);
                 }
+                if (enable_hitboxes && options.includes('Common Architect')) {
+                    action_hitbox(architects_box, 'Common Architect', null);
+                }
                 draw_text(architects, architects_box[0] + 32, architects_box[1] + 37);
             }
             if (turmoil) {
@@ -3302,7 +3305,7 @@
                     message_boxes['invalid']['text'] = '';
                 }
                 message_boxes['choice']['text'] = state['next_move_choice'];
-                var options_without_boxes = ['Hire', 'Turmoil', 'Pass', 'Confirm', 'Resign'];
+                var options_without_boxes = ['Hire', 'Common Architect', 'Turmoil', 'Pass', 'Confirm', 'Resign'];
                 for (var nation in nation_prefixes) {
                     options_without_boxes.push(nation);
                 }
