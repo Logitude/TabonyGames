@@ -1840,40 +1840,49 @@
             }
         );
 
-        function start_loading_images() {
+        function start_loading_images(zoomed) {
             for (var image_name in images) {
                 var image_info = images[image_name];
-                if (!image_info['image']) {
-                    var image = new Image();
-                    image_info['image'] = image;
-                    image.image_loaded = false;
-                    image.image_load_failure = false;
-                    image.image_load_timeout = 100;
-                    image.addEventListener('load', (event) =>
-                        {
-                            event.target.image_loaded = true;
-                        }
-                    );
-                    image.addEventListener('error', (event) =>
-                        {
-                            event.target.image_load_timeout *= 10;
-                            const this_image = event.target;
-                            const timeout = this_image.image_load_timeout;
-                            if (timeout > 100000) {
-                                this_image.image_load_failure = true;
-                            } else {
-                                const retry_loading_image = function () {
-                                    this_image.src = this_image.src;
-                                };
-                                setTimeout(retry_loading_image, timeout);
+                var image = image_info['image'];
+                if (!image || !image.image_loaded) {
+                    if (!image) {
+                        image = new Image();
+                        image_info['image'] = image;
+                        image.image_loading = false;
+                        image.image_loaded = false;
+                        image.image_load_failure = false;
+                        image.image_load_timeout = 100;
+                        image.addEventListener('load', (event) =>
+                            {
+                                event.target.image_loaded = true;
                             }
+                        );
+                        image.addEventListener('error', (event) =>
+                            {
+                                event.target.image_load_timeout *= 10;
+                                const this_image = event.target;
+                                const timeout = this_image.image_load_timeout;
+                                if (timeout > 100000) {
+                                    this_image.image_load_failure = true;
+                                } else {
+                                    const retry_loading_image = function () {
+                                        this_image.src = this_image.src;
+                                    };
+                                    setTimeout(retry_loading_image, timeout);
+                                }
+                            }
+                        );
+                    }
+                    if (!image.image_loading) {
+                        if (image_name.startsWith('zoomed_') ^ !zoomed) {
+                            image.setAttribute('src', image_info['src']);
+                            image.image_loading = true;
                         }
-                    );
-                    image.setAttribute('src', image_info['src']);
+                    }
                 }
             }
         }
-        start_loading_images();
+        start_loading_images(false);
 
         function update_height(game_canvas, bottom) {
             if (bottom > canvas_height) {
@@ -3133,6 +3142,7 @@
             if (new_state) {
                 moving_enabled = true;
             }
+            start_loading_images(true);
             position_logs();
         }
 
@@ -3460,7 +3470,7 @@
                 }
             }
             if (new_image) {
-                start_loading_images();
+                start_loading_images(false);
             }
             draw_if_loaded();
             var match_log = document.getElementById('match-log');
