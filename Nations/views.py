@@ -62,6 +62,7 @@ def confirm_create_match(request):
             title=data['title'],
             player_count=data['player_count'],
             growth_resources=data['growth_resources'],
+            fixed_initial_player_order=data['fixed_initial_player_order'],
             extra_draft_nations=data['extra_draft_nations'],
             resource_remainder_tiebreaker=data['resource_remainder_tiebreaker'],
             weighted_card_draw=data['weighted_card_draw'],
@@ -102,23 +103,25 @@ class MatchProperties:
         self.player_count = match.player_count
         self.growth_resources = match.growth_resources
         self.match_type = f'{self.player_count}-Player, {self.growth_resources_descriptions[self.growth_resources]}'
-        house_rules = []
+        rule_modifications = []
+        if match.fixed_initial_player_order:
+            rule_modifications.append('Fixed Start Order')
         if match.extra_draft_nations != 0:
             if match.extra_draft_nations < 0:
-                house_rules.append('Draft-from-All')
+                rule_modifications.append('Draft-from-All')
             else:
-                house_rules.append(f'+{match.extra_draft_nations} Draft')
+                rule_modifications.append(f'+{match.extra_draft_nations} Draft')
         if match.resource_remainder_tiebreaker:
-            house_rules.append('Tiebreaker')
+            rule_modifications.append('Tiebreaker')
         if match.card_draw_limits:
-            house_rules.append('Card Draw Limits')
+            rule_modifications.append('Card Draw Limits')
         if match.weighted_card_draw:
-            house_rules.append('Card Draw')
+            rule_modifications.append('Card Draw')
         if match.korea_nerf:
-            house_rules.append('Korea Nerf')
+            rule_modifications.append('Korea Nerf')
         if match.lincoln_nerf:
-            house_rules.append('Lincoln Nerf')
-        self.house_rules = ', '.join(house_rules)
+            rule_modifications.append('Lincoln Nerf')
+        self.rule_modifications = ', '.join(rule_modifications)
         players = match.players.order_by('pk')
         self.players = [player.player.username for player in players]
         self.current_player = match.current_player.username if match.replay.strip() and not match.game_over else None
@@ -429,6 +432,7 @@ def tournament_csv(request, pk):
         'Changed',
         'Player Count',
         'Growth Resources',
+        'Fixed Start Order',
         'Extra Draft',
         'Resource Tiebreaker',
         'Card Draw',
@@ -476,6 +480,7 @@ def tournament_csv(request, pk):
             match.new_turn.isoformat(timespec='seconds'),
             str(match.player_count),
             str(match.growth_resources),
+            str(match.fixed_initial_player_order).upper(),
             str(match.extra_draft_nations),
             str(match.resource_remainder_tiebreaker).upper(),
             str(match.card_draw_limits or match.weighted_card_draw).upper(),

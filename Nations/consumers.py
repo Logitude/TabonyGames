@@ -69,6 +69,7 @@ class MatchInfo:
         self.match_players = None
         self.player_count = None
         self.growth_resources = None
+        self.fixed_initial_player_order = None
         self.extra_draft_nations = None
         self.resource_remainder_tiebreaker = None
         self.card_draw_limits = None
@@ -86,13 +87,13 @@ class MatchInfo:
 
     def rules(self):
         rules = {'growth_resources': self.growth_resources}
-        if self.extra_draft_nations != 0:
-            rules['extra_draft_nations'] = self.extra_draft_nations
-        for house_rule in ('resource_remainder_tiebreaker', 'card_draw_limits', 'weighted_card_draw', 'korea_nerf', 'lincoln_nerf'):
-            if getattr(self, house_rule):
-                rules[house_rule] = True
         if self.growth_resources < 0:
             rules['player_growth_resources'] = self.player_growth_resources
+        for rule in ('fixed_initial_player_order', 'resource_remainder_tiebreaker', 'card_draw_limits', 'weighted_card_draw', 'korea_nerf', 'lincoln_nerf'):
+            if getattr(self, rule):
+                rules[rule] = True
+        if self.extra_draft_nations != 0:
+            rules['extra_draft_nations'] = self.extra_draft_nations
         return rules
 
 class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
@@ -141,6 +142,7 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
         self.match_info.match_players = {match_player.player.username: match_player for match_player in match_players}
         self.match_info.player_count = match.player_count
         self.match_info.growth_resources = match.growth_resources
+        self.match_info.fixed_initial_player_order = match.fixed_initial_player_order
         self.match_info.extra_draft_nations = match.extra_draft_nations
         self.match_info.resource_remainder_tiebreaker = match.resource_remainder_tiebreaker
         self.match_info.card_draw_limits = match.card_draw_limits

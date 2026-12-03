@@ -74,6 +74,9 @@
                 {% if not data.extra_draft_nations and not data.resource_remainder_tiebreaker and not data.resource_remainder_tiebreaker and not data.weighted_card_draw and not data.korea_nerf and not data.lincoln_nerf %}
                     <p class="my-0">No house rules are active. (<span class="fw-bold">Rules as written.</span>)</p>
                 {% endif %}
+                {% if data.fixed_initial_player_order %}
+                    <p class="my-0">The <span class="fw-bold">first round player order</span> will be <span class="fw-bold">fixed</span> to the above order. (The last player is first to draft a nation, as usual.)</p>
+                {% endif %}
                 {% if data.extra_draft_nations %}
                     {% if data.extra_draft_nations == -1 %}
                         <p class="my-0"><span class="fw-bold">All nations</span> will be available for drafting.</p>

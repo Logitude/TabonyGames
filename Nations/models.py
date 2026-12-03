@@ -18,6 +18,7 @@ class Match(models.Model):
     replay = models.TextField(default='', blank=True)
     player_count = models.IntegerField(default=4)
     growth_resources = models.IntegerField(default=2)
+    fixed_initial_player_order = models.BooleanField(default=False)
     extra_draft_nations = models.IntegerField(default=0)
     resource_remainder_tiebreaker = models.BooleanField(default=False)
     card_draw_limits = models.BooleanField(default=False)
