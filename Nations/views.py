@@ -103,25 +103,25 @@ class MatchProperties:
         self.player_count = match.player_count
         self.growth_resources = match.growth_resources
         self.match_type = f'{self.player_count}-Player, {self.growth_resources_descriptions[self.growth_resources]}'
-        rule_modifications = []
+        house_rules = []
         if match.fixed_initial_player_order:
-            rule_modifications.append('Fixed Start Order')
+            house_rules.append('Fixed Start Order')
         if match.extra_draft_nations != 0:
             if match.extra_draft_nations < 0:
-                rule_modifications.append('Draft-from-All')
+                house_rules.append('Draft-from-All')
             else:
-                rule_modifications.append(f'+{match.extra_draft_nations} Draft')
+                house_rules.append(f'+{match.extra_draft_nations} Draft')
         if match.resource_remainder_tiebreaker:
-            rule_modifications.append('Tiebreaker')
+            house_rules.append('Tiebreaker')
         if match.card_draw_limits:
-            rule_modifications.append('Card Draw Limits')
+            house_rules.append('Card Draw Limits')
         if match.weighted_card_draw:
-            rule_modifications.append('Card Draw')
+            house_rules.append('Card Draw')
         if match.korea_nerf:
-            rule_modifications.append('Korea Nerf')
+            house_rules.append('Korea Nerf')
         if match.lincoln_nerf:
-            rule_modifications.append('Lincoln Nerf')
-        self.rule_modifications = ', '.join(rule_modifications)
+            house_rules.append('Lincoln Nerf')
+        self.house_rules = ', '.join(house_rules)
         players = match.players.order_by('pk')
         self.players = [player.player.username for player in players]
         self.current_player = match.current_player.username if match.replay.strip() and not match.game_over else None
