@@ -5,6 +5,7 @@ from django.urls import reverse
 from django.contrib.sites.models import Site
 from django.db.models.functions import Now
 from django.utils.timezone import make_aware
+from autobahn.exception import Disconnected
 
 from users.models import User, get_deleted_user
 from Nations.models import Match, MatchPlayer
@@ -40,7 +41,10 @@ class GamesConsumer(AsyncJsonWebsocketConsumer):
 
     async def send_turns_info(self):
         number_of_turns = await self.get_number_of_turns_from_db()
-        await self.send_json({'turns': number_of_turns})
+        try:
+            await self.send_json({'turns': number_of_turns})
+        except Disconnected:
+            pass
 
     async def receive_json(self, content):
         await aclose_old_connections()

@@ -9,6 +9,7 @@ from django.core.mail import send_mail
 from django.db.models.functions import Now
 from django.utils.timezone import make_aware
 from django.apps import apps
+from autobahn.exception import Disconnected
 
 from users.models import User, get_deleted_user
 from .models import Match, MatchPlayer, NationsChat
@@ -52,7 +53,10 @@ class NationsConsumer(AsyncJsonWebsocketConsumer):
 
     async def send_turns_info(self):
         number_of_turns = await self.get_number_of_turns_from_db()
-        await self.send_json({'turns': number_of_turns})
+        try:
+            await self.send_json({'turns': number_of_turns})
+        except Disconnected:
+            pass
 
     async def receive_json(self, content):
         user = self.scope['user']
@@ -472,7 +476,10 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
         message = {
             'ack_notes': None
         }
-        await self.send_json(message)
+        try:
+            await self.send_json(message)
+        except Disconnected:
+            pass
 
     async def adjust_replay_position(self, position, command):
         for (command_type, command_value) in command.items():
@@ -573,7 +580,10 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
             'state': self.match_info.state,
             'log': self.match_info.log
         }
-        await self.send_json(message)
+        try:
+            await self.send_json(message)
+        except Disconnected:
+            pass
         self.sent_initial_info = True
 
     async def send_replay_info(self):
@@ -589,18 +599,27 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
             'state': self.replay_info.state,
             'log': self.replay_info.log
         }
-        await self.send_json(message)
+        try:
+            await self.send_json(message)
+        except Disconnected:
+            pass
 
     async def send_turns_info(self):
         number_of_turns = await self.get_number_of_turns_from_db()
-        await self.send_json({'turns': number_of_turns})
+        try:
+            await self.send_json({'turns': number_of_turns})
+        except Disconnected:
+            pass
 
     async def send_chat_log(self):
         chat_log = await self.get_chat_log_from_db()
         message = {
             'chat_log': chat_log
         }
-        await self.send_json(message)
+        try:
+            await self.send_json(message)
+        except Disconnected:
+            pass
 
     async def chat_message(self, event):
         message = {
@@ -610,7 +629,10 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
                 'message': event['chat']
             }
         }
-        await self.send_json(message)
+        try:
+            await self.send_json(message)
+        except Disconnected:
+            pass
         await self.get_chat_log_from_db()
 
     async def send_notes(self):
@@ -618,7 +640,10 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
         message = {
             'notes': notes
         }
-        await self.send_json(message)
+        try:
+            await self.send_json(message)
+        except Disconnected:
+            pass
 
     async def notify(self):
         if self.match_info.prev_player is not None:
