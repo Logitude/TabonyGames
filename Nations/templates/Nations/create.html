@@ -6,6 +6,7 @@
 {% block content %}
     <div class="d-grid gap-3">
         <h1>Create Nations Match</h1>
+        <p class="fw-bold text-primary">Unless you arranged in advance, expect matches to be played asynchronously. Please stick with it for as many weeks as it takes.</p>
         <div>
             <form method="post" action="{% url 'Nations:create' %}">
                 {% csrf_token %}

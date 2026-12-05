@@ -25,6 +25,7 @@
                 {% csrf_token %}
                 <div class="d-grid gap-3">
                     <h2>Profile Settings:</h2>
+                    <p class="fw-bold text-primary">Settings are not saved until you click the "Update Settings" button below.</p>
                     <div class="d-grid gap-3">
                         {% for field in form %}
                             <div class="form-group">

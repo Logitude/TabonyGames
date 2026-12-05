@@ -38,6 +38,7 @@
             <div id="game-div" class="col py-0 mx-0">
                 <canvas id="game" width="1930" height="60" style="z-index: 1;"></canvas>
                 <input id="replay-move-number" type="number" maxlength="4" autocomplete="off" enterkeyhint="go" style="position: relative; pointer-events: none; opacity: 0; font-size: 16px; z-index: -1;"></input>
+                <p id="async-warning" class="fw-bold text-primary">Unless you arranged in advance, expect matches to be played asynchronously. Please stick with it for as many weeks as it takes.</p>
             </div>
             <div id="side-logs" class="col py-0 mx-0">
             </div>
@@ -3214,6 +3215,10 @@
         }
 
         function draw_if_loaded() {
+            const can_join = !state && !is_superuser && players_data !== null && (players_data.includes(username) ? !has_accepted : players_data.length < player_count);
+            if (!can_join) {
+                document.getElementById('async-warning').hidden = true;
+            }
             var all_images_loaded = true;
             for (var image_name in images) {
                 var image = images[image_name]['image'];
@@ -3229,7 +3234,6 @@
                 }
             }
             var message = '';
-            var can_join = false;
             if (all_images_loaded) {
                 if (state) {
                     if (drawn_once) {
@@ -3240,9 +3244,6 @@
                 } else if (players_data !== null) {
                     message = 'Waiting for players to join...';
                     const player_names = players_data;
-                    if (!is_superuser && (player_names.includes(username) ? !has_accepted : player_names.length < player_count)) {
-                        can_join = true;
-                    }
                 } else {
                     message = 'Connecting...';
                 }
@@ -3329,7 +3330,7 @@
                 setTimeout(draw_state, 1);
             } else {
                 position_logs();
-                if (!drawn_once) {
+                if (!drawn_once && !all_images_loaded) {
                     setTimeout(draw_if_loaded, 100);
                 }
             }
