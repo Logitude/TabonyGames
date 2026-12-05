@@ -89,6 +89,7 @@
     {{ abbrs | json_script:"card-abbrs" }}
     {{ all_colonies | json_script:"card-colonies" }}
     {{ all_colony_requirement_modifiers | json_script:"card-colony-requirement-modifiers" }}
+    {{ initial_replay_position | json_script:"initial-replay-position" }}
     <script>
         const match_id = JSON.parse(document.getElementById('match-id').textContent);
         const player_count = JSON.parse(document.getElementById('player-count').textContent);
@@ -100,6 +101,7 @@
         const abbrs = JSON.parse(document.getElementById('card-abbrs').textContent);
         const all_colonies = JSON.parse(document.getElementById('card-colonies').textContent);
         const all_colony_requirement_modifiers = JSON.parse(document.getElementById('card-colony-requirement-modifiers').textContent);
+        const initial_replay_position = JSON.parse(document.getElementById('initial-replay-position').textContent);
 
         const websocket_prefix = {% if IN_PRODUCTION %}'wss://'{% else %}'ws://'{% endif %};
         const background_color = '#fff8dc';
@@ -1123,9 +1125,11 @@
             return click_progress_board;
         }
 
+        var editing_replay_position = false;
+
         function replay_begin() {
             document.getElementById('replay-move-number').value = '';
-            editing_replay_move_number = false;
+            editing_replay_position = false;
             if (state === null) {
                 return;
             }
@@ -1134,7 +1138,7 @@
 
         function replay_end() {
             document.getElementById('replay-move-number').value = '';
-            editing_replay_move_number = false;
+            editing_replay_position = false;
             if (state === null) {
                 return;
             }
@@ -1143,7 +1147,7 @@
 
         function replay_back() {
             document.getElementById('replay-move-number').value = '';
-            editing_replay_move_number = false;
+            editing_replay_position = false;
             if (state === null) {
                 return;
             }
@@ -1152,7 +1156,7 @@
 
         function replay_forward() {
             document.getElementById('replay-move-number').value = '';
-            editing_replay_move_number = false;
+            editing_replay_position = false;
             if (state === null) {
                 return;
             }
@@ -1161,7 +1165,7 @@
 
         function replay_prev_round() {
             document.getElementById('replay-move-number').value = '';
-            editing_replay_move_number = false;
+            editing_replay_position = false;
             if (state === null) {
                 return;
             }
@@ -1173,7 +1177,7 @@
 
         function replay_next_round() {
             document.getElementById('replay-move-number').value = '';
-            editing_replay_move_number = false;
+            editing_replay_position = false;
             if (state === null) {
                 return;
             }
@@ -1186,18 +1190,16 @@
             }
         }
 
-        var editing_replay_move_number = false;
-
-        function replay_edit_move_number() {
-            editing_replay_move_number = true;
+        function replay_edit_position() {
+            editing_replay_position = true;
             draw_state();
             document.getElementById('replay-move-number').focus();
         }
 
-        function replay_to(move_number) {
+        function replay_to(position) {
             document.getElementById('replay-move-number').value = '';
-            editing_replay_move_number = false;
-            send_message({'replay': {'to': move_number}});
+            editing_replay_position = false;
+            send_message({'replay': {'to': position}});
         }
 
         var buttons = {
@@ -1284,7 +1286,7 @@
                 'font_size': 30,
                 'text': '0/0',
                 'move': null,
-                'function': replay_edit_move_number,
+                'function': replay_edit_position,
                 'enabled': true
             },
             'replay_forward': {
@@ -1380,6 +1382,7 @@
         var players_data = null;
         var has_accepted = false;
         var state = null;
+        var initial_replaying = initial_replay_position !== null;
         var replaying = false;
         var replay_position = 0;
         var move_number = 0;
@@ -1481,7 +1484,12 @@
                         notes.hidden = false;
                     }
                 {% endif %}
-                update_state();
+                if (initial_replaying) {
+                    replay_to(initial_replay_position);
+                    initial_replaying = false;
+                } else {
+                    update_state();
+                }
             } else if (data && data['chat_log']) {
                 var chat_log = document.getElementById('chat-log');
                 chat_log.innerHTML = '';
@@ -2892,7 +2900,7 @@
                     draw.fillStyle = '#f0f0f0';
                     const input_box = [box[0] + 10, box[1] + 10, 80, box[3] - 20];
                     bordered_fill_rect(input_box);
-                    if (editing_replay_move_number) {
+                    if (editing_replay_position) {
                         draw.fillStyle = '#0000ff';
                         fill_rect([input_box[0] + 1, input_box[1] + 1, input_box[2] - 2, input_box[3] - 2]);
                         draw.fillStyle = '#f0f0f0';
@@ -2905,12 +2913,12 @@
                     replay_input.style.top = Math.floor(window.scrollY + canvas_rect.top + input_box[1] * scale) + 'px';
                     draw.fillStyle = saved_fillStyle;
                     if (replay_input.value) {
-                        if (editing_replay_move_number) {
+                        if (editing_replay_position) {
                             draw.fillStyle = '#c02020';
                         } else {
                             draw.fillStyle = '#f0a0a0';
                         }
-                    } else if (editing_replay_move_number) {
+                    } else if (editing_replay_position) {
                         draw.fillStyle = '#b0b0b0';
                     }
                     draw.textAlign = 'right';
@@ -3588,10 +3596,10 @@
             {
                 if (event.keyCode == 13) {
                     if (event.target.value) {
-                        const move_number = parseInt(event.target.value.replace(/\D/g, '').replace(/^0*(.+)/, '$1').slice(0, 4), 10);
+                        const position = parseInt(event.target.value.replace(/\D/g, '').replace(/^0*(.+)/, '$1').slice(0, 4), 10);
                         event.target.value = '';
-                        editing_replay_move_number = false;
-                        replay_to(move_number);
+                        editing_replay_position = false;
+                        replay_to(position);
                     }
                     event.target.blur();
                 }
@@ -3600,8 +3608,8 @@
 
         document.getElementById('replay-move-number').addEventListener('blur', (event) =>
             {
-                if (editing_replay_move_number) {
-                    editing_replay_move_number = false;
+                if (editing_replay_position) {
+                    editing_replay_position = false;
                     draw_state();
                 }
             }

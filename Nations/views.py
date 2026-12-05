@@ -347,6 +347,10 @@ def match(request, pk):
         player_colors = NationsPreferences._meta.get_field('colors').get_default()
         player_symbols = NationsPreferences._meta.get_field('symbols').get_default()
         preferences = {'colors': player_colors, 'symbols': player_symbols}
+    try:
+        initial_replay_position = int(request.GET.get('move', None), 10)
+    except (TypeError, ValueError):
+        initial_replay_position = None
     return render(request, 'Nations/match.html', {
         'IN_PRODUCTION': settings.IN_PRODUCTION,
         'turns': number_of_turns(request.user),
@@ -354,7 +358,8 @@ def match(request, pk):
         'player_preferences': preferences,
         'abbrs': nations.abbr.abbrs,
         'all_colonies': nations.abbr.all_colonies,
-        'all_colony_requirement_modifiers': nations.abbr.all_colony_requirement_modifiers
+        'all_colony_requirement_modifiers': nations.abbr.all_colony_requirement_modifiers,
+        'initial_replay_position': initial_replay_position
     })
 
 def tournaments(request):
