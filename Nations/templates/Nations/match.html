@@ -89,7 +89,6 @@
     {{ player_preferences.symbols | json_script:"player-symbols" }}
     {{ abbrs | json_script:"card-abbrs" }}
     {{ all_colonies | json_script:"card-colonies" }}
-    {{ all_colony_requirement_modifiers | json_script:"card-colony-requirement-modifiers" }}
     {{ initial_replay_position | json_script:"initial-replay-position" }}
     <script>
         const match_id = JSON.parse(document.getElementById('match-id').textContent);
@@ -101,7 +100,6 @@
         const player_symbols = JSON.parse(document.getElementById('player-symbols').textContent);
         const abbrs = JSON.parse(document.getElementById('card-abbrs').textContent);
         const all_colonies = JSON.parse(document.getElementById('card-colonies').textContent);
-        const all_colony_requirement_modifiers = JSON.parse(document.getElementById('card-colony-requirement-modifiers').textContent);
         const initial_replay_position = JSON.parse(document.getElementById('initial-replay-position').textContent);
 
         const websocket_prefix = {% if IN_PRODUCTION %}'wss://'{% else %}'ws://'{% endif %};

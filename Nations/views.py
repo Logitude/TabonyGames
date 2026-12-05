@@ -358,7 +358,6 @@ def match(request, pk):
         'player_preferences': preferences,
         'abbrs': nations.abbr.abbrs,
         'all_colonies': nations.abbr.all_colonies,
-        'all_colony_requirement_modifiers': nations.abbr.all_colony_requirement_modifiers,
         'initial_replay_position': initial_replay_position
     })
 
