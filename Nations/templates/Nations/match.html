@@ -2618,19 +2618,26 @@
                 box[1] += vertical_offset;
                 draw_image(card, box[0], box[1]);
                 if (modified_colony_requirements.length && all_colonies.includes(card)) {
-                    draw.font = 'bold 30px sans-serif';
-                    draw.lineWidth = 5;
-                    draw.textBaseline = 'bottom';
-                    draw.textAlign = 'left';
-                    var offset = 73;
+                    draw.font = 'bold 14px sans-serif';
+                    draw.textBaseline = 'middle';
+                    draw.textAlign = 'center';
+                    var offset = 71;
                     for (var i = 0; i < modified_colony_requirements.length; i++) {
-                        const player = modified_colony_requirements[i];
-                        draw.fillStyle = player_color_codes[player_to_color[player]];
-                        draw_text('*', box[0] + offset, box[1] + 207);
-                        offset += 17;
+                        const modified_colony_requirement = modified_colony_requirements[i];
+                        const for_all = modified_colony_requirement[0];
+                        const player = modified_colony_requirement[1];
+                        const amount = modified_colony_requirement[2];
+                        if (for_all) {
+                            draw.fillStyle = '#ffffff';
+                        } else {
+                            draw.fillStyle = player_color_codes[player_to_color[player]];
+                        }
+                        bordered_fill_rect([box[0] + offset, box[1] + 176, 20, 18]);
+                        draw.fillStyle = '#000000';
+                        draw.fillText(amount >= 0 ? '+' + amount : amount, box[0] + offset + 10, box[1] + 185);
+                        offset += 23;
                     }
                     draw.font = '40px sans-serif';
-                    draw.lineWidth = 7;
                     draw.fillStyle = '#ffffff';
                     draw.textBaseline = 'middle';
                     draw.textAlign = 'center';
@@ -3502,12 +3509,17 @@
                                 marked_cards[marked_card] = card_info['marked'][marked_card];
                             }
                         }
+                        if (card_info['colony_requirement'] && !dynasties.includes(card)) {
+                            const colony_requirement_modifier = card_info['colony_requirement'];
+                            if (card_info['colony_requirement_for_all']) {
+                                modified_colony_requirements.unshift([true, player, colony_requirement_modifier]);
+                            } else {
+                                modified_colony_requirements.push([false, player, colony_requirement_modifier]);
+                            }
+                        }
                     }
                     if (card && cards[card]['global']) {
                         global_effects.push([card + '_GE', player]);
-                    }
-                    if (card && !dynasties.includes(card) && all_colony_requirement_modifiers.includes(card)) {
-                        modified_colony_requirements.push(player);
                     }
                 }
             }
