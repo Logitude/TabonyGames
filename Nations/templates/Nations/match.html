@@ -36,7 +36,8 @@
         </div>
         <div id="game-row" class="row py-0 gx-0 w-100">
             <div id="game-div" class="col py-0 mx-0">
-                <canvas id="game" width="1930" height="60"></canvas>
+                <canvas id="game" width="1930" height="60" style="z-index: 1;"></canvas>
+                <input id="replay-move-number" type="number" maxlength="4" autocomplete="off" enterkeyhint="go" style="position: relative; pointer-events: none; opacity: 0; font-size: 16px; z-index: -1;"></input>
             </div>
             <div id="side-logs" class="col py-0 mx-0">
             </div>
@@ -967,7 +968,7 @@
                 'enabled': true
             },
             'replaying_status': {
-                'box': [1375, 180, 100, 60],
+                'box': [1385, 180, 100, 60],
                 'border': true,
                 'margin': 20,
                 'color': background_color,
@@ -1123,6 +1124,8 @@
         }
 
         function replay_begin() {
+            document.getElementById('replay-move-number').value = '';
+            editing_replay_move_number = false;
             if (state === null) {
                 return;
             }
@@ -1130,6 +1133,8 @@
         }
 
         function replay_end() {
+            document.getElementById('replay-move-number').value = '';
+            editing_replay_move_number = false;
             if (state === null) {
                 return;
             }
@@ -1137,6 +1142,8 @@
         }
 
         function replay_back() {
+            document.getElementById('replay-move-number').value = '';
+            editing_replay_move_number = false;
             if (state === null) {
                 return;
             }
@@ -1144,6 +1151,8 @@
         }
 
         function replay_forward() {
+            document.getElementById('replay-move-number').value = '';
+            editing_replay_move_number = false;
             if (state === null) {
                 return;
             }
@@ -1151,6 +1160,8 @@
         }
 
         function replay_prev_round() {
+            document.getElementById('replay-move-number').value = '';
+            editing_replay_move_number = false;
             if (state === null) {
                 return;
             }
@@ -1161,6 +1172,8 @@
         }
 
         function replay_next_round() {
+            document.getElementById('replay-move-number').value = '';
+            editing_replay_move_number = false;
             if (state === null) {
                 return;
             }
@@ -1171,6 +1184,20 @@
             } else {
                 send_message({'replay': {'stay': 0}});
             }
+        }
+
+        var editing_replay_move_number = false;
+
+        function replay_edit_move_number() {
+            editing_replay_move_number = true;
+            draw_state();
+            document.getElementById('replay-move-number').focus();
+        }
+
+        function replay_to(move_number) {
+            document.getElementById('replay-move-number').value = '';
+            editing_replay_move_number = false;
+            send_message({'replay': {'to': move_number}});
         }
 
         var buttons = {
@@ -1213,7 +1240,7 @@
         };
         var replay_buttons = {
             'replay_begin': {
-                'box': [735, 180, 80, 60],
+                'box': [725, 180, 80, 60],
                 'border': true,
                 'margin': 20,
                 'color': '#909090',
@@ -1225,7 +1252,7 @@
                 'enabled': true
             },
             'replay_prev_round': {
-                'box': [815, 180, 80, 60],
+                'box': [805, 180, 80, 60],
                 'border': true,
                 'margin': 20,
                 'color': '#909090',
@@ -1237,7 +1264,7 @@
                 'enabled': true
             },
             'replay_back': {
-                'box': [895, 180, 80, 60],
+                'box': [885, 180, 80, 60],
                 'border': true,
                 'margin': 20,
                 'color': '#909090',
@@ -1249,7 +1276,7 @@
                 'enabled': true
             },
             'replay_move_number': {
-                'box': [975, 180, 160, 60],
+                'box': [965, 180, 180, 60],
                 'border': true,
                 'margin': 20,
                 'color': '#909090',
@@ -1257,11 +1284,11 @@
                 'font_size': 30,
                 'text': '0/0',
                 'move': null,
-                'function': null,
+                'function': replay_edit_move_number,
                 'enabled': true
             },
             'replay_forward': {
-                'box': [1135, 180, 80, 60],
+                'box': [1145, 180, 80, 60],
                 'border': true,
                 'margin': 20,
                 'color': '#909090',
@@ -1273,7 +1300,7 @@
                 'enabled': true
             },
             'replay_next_round': {
-                'box': [1215, 180, 80, 60],
+                'box': [1225, 180, 80, 60],
                 'border': true,
                 'margin': 20,
                 'color': '#909090',
@@ -1285,7 +1312,7 @@
                 'enabled': true
             },
             'replay_end': {
-                'box': [1295, 180, 80, 60],
+                'box': [1305, 180, 80, 60],
                 'border': true,
                 'margin': 20,
                 'color': '#909090',
@@ -2860,7 +2887,39 @@
                     draw.stroke();
                     draw.fill();
                 } else if (name == 'replay_move_number') {
-                    draw.fillText(replay_position + '/' + move_number, mid_x, mid_y);
+                    const saved_fillStyle = draw.fillStyle;
+                    const saved_textAlign = draw.textAlign;
+                    draw.fillStyle = '#f0f0f0';
+                    const input_box = [box[0] + 10, box[1] + 10, 80, box[3] - 20];
+                    bordered_fill_rect(input_box);
+                    if (editing_replay_move_number) {
+                        draw.fillStyle = '#0000ff';
+                        fill_rect([input_box[0] + 1, input_box[1] + 1, input_box[2] - 2, input_box[3] - 2]);
+                        draw.fillStyle = '#f0f0f0';
+                        fill_rect([input_box[0] + 3, input_box[1] + 3, input_box[2] - 6, input_box[3] - 6]);
+                    }
+                    var replay_input = document.getElementById('replay-move-number');
+                    const canvas_rect = game_canvas.getBoundingClientRect();
+                    replay_input.style.position = 'absolute';
+                    replay_input.style.left = Math.floor(window.scrollX + canvas_rect.left + input_box[0] * scale) + 'px';
+                    replay_input.style.top = Math.floor(window.scrollY + canvas_rect.top + input_box[1] * scale) + 'px';
+                    draw.fillStyle = saved_fillStyle;
+                    if (replay_input.value) {
+                        if (editing_replay_move_number) {
+                            draw.fillStyle = '#c02020';
+                        } else {
+                            draw.fillStyle = '#f0a0a0';
+                        }
+                    } else if (editing_replay_move_number) {
+                        draw.fillStyle = '#b0b0b0';
+                    }
+                    draw.textAlign = 'right';
+                    draw.fillText(replay_input.value ? replay_input.value : replay_position, box[0] + 82, mid_y);
+                    draw.textAlign = 'left';
+                    draw.fillStyle = saved_fillStyle;
+                    draw.fillText('/', box[0] + 94, mid_y);
+                    draw.fillText(move_number, box[0] + 105, mid_y);
+                    draw.textAlign = saved_textAlign;
                 } else if (name == 'replay_forward') {
                     fill_rect([mid_x - 13, mid_y - 20, 8, 40]);
                     draw.beginPath();
@@ -3453,7 +3512,9 @@
                 const card = all_cards[i];
                 if (!images[card]) {
                     images[card] = {'src': cards_path + '/' + card + '.jpg', 'image': null};
-                    images['zoomed_' + card] = {'src': zoomed_cards_path + '/' + card + '.jpg', 'image': null};
+                    if (card !='K_S_Nerf') {
+                        images['zoomed_' + card] = {'src': zoomed_cards_path + '/' + card + '.jpg', 'image': null};
+                    }
                     new_image = true;
                 }
             }
@@ -3512,6 +3573,36 @@
                         }
                         return;
                     }
+                }
+            }
+        );
+
+        document.getElementById('replay-move-number').addEventListener('input', (event) =>
+            {
+                event.target.value = event.target.value.replace(/\D/g, '').replace(/^0*(.+)/, '$1').slice(0, 4);
+                draw_state();
+            }
+        );
+
+        document.getElementById('replay-move-number').addEventListener('keyup', (event) =>
+            {
+                if (event.keyCode == 13) {
+                    if (event.target.value) {
+                        const move_number = parseInt(event.target.value.replace(/\D/g, '').replace(/^0*(.+)/, '$1').slice(0, 4), 10);
+                        event.target.value = '';
+                        editing_replay_move_number = false;
+                        replay_to(move_number);
+                    }
+                    event.target.blur();
+                }
+            }
+        );
+
+        document.getElementById('replay-move-number').addEventListener('blur', (event) =>
+            {
+                if (editing_replay_move_number) {
+                    editing_replay_move_number = false;
+                    draw_state();
                 }
             }
         );
