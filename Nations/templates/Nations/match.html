@@ -9,77 +9,79 @@
             font-size: 1.5rem;
         }
     </style>
-    <p class="mx-2 my-0 font-size-15">Title: <span class="fw-bold">{{ match.title }}</span></p>
-    <p class="mx-2 my-0 font-size-15">Type: <span class="fw-bold">{{ match.match_type }}</span>{% if match.house_rules %}, ({{ match.house_rules }}){% endif %}</p>
-    <p class="mx-2 my-0 font-size-15" id="player-names"></p>
-    <div class="py-1 w-100">
-        <div id="vertical-logs" class="row py-0 w-100">
-            <div id="chat-log-div" class="py-0 mx-0" style="min-width: 550px; max-width: 700px;">
-                <div class="border border-2 mw-100" id="chat-log" style="height: 290px; overflow-y: scroll; background-color: #f0f0f0; color: #000000;"></div>
-                {% if user.is_authenticated %}
-                    <input type="text" id="chat-input" maxlength="255" placeholder="Consider all chat permanently public." style="width: 100%;" spellcheck="true" enterkeyhint="enter">
-                {% else %}
-                    <input type="text" id="chat-input" maxlength="255" placeholder="Log in to chat." style="width: 100%;" disabled="true">
-                {% endif %}
+    <div class="container-fluid px-3 px-md-0"><div class="row"><div class="col">
+        <p class="mx-2 my-0 font-size-15">Title: <span class="fw-bold">{{ match.title }}</span></p>
+        <p class="mx-2 my-0 font-size-15">Type: <span class="fw-bold">{{ match.match_type }}</span>{% if match.house_rules %}, ({{ match.house_rules }}){% endif %}</p>
+        <p class="mx-2 my-0 font-size-15" id="player-names"></p>
+        <div class="py-1 w-100">
+            <div id="vertical-logs" class="row py-0 w-100">
+                <div id="chat-log-div" class="py-0 mx-0" style="min-width: 550px; max-width: 700px;">
+                    <div class="border border-2 mw-100" id="chat-log" style="height: 290px; overflow-y: scroll; background-color: #f0f0f0; color: #000000;"></div>
+                    {% if user.is_authenticated %}
+                        <input type="text" id="chat-input" maxlength="255" placeholder="Consider all chat permanently public." style="width: 100%;" spellcheck="true" enterkeyhint="enter">
+                    {% else %}
+                        <input type="text" id="chat-input" maxlength="255" placeholder="Log in to chat." style="width: 100%;" disabled="true">
+                    {% endif %}
+                </div>
+                <div id="match-log-div" class="py-0 mx-0" style="min-width: 550px; max-width: 700px;">
+                    <textarea readonly id="match-log" rows="13" style="width: 100%; background-color: #000000; color: #e0e0e0;">Match Log</textarea>
+                </div>
             </div>
-            <div id="match-log-div" class="py-0 mx-0" style="min-width: 550px; max-width: 700px;">
-                <textarea readonly id="match-log" rows="13" style="width: 100%; background-color: #000000; color: #e0e0e0;">Match Log</textarea>
+            <div id="horizontal-logs" class="row row-cols-3 gx-0">
+                <div id="log-col-left" class="col mx-0">
+                </div>
+                <div id="log-col-right" class="col mx-0">
+                </div>
+                <div id="notes-col" class="col mx-0">
+                </div>
             </div>
-        </div>
-        <div id="horizontal-logs" class="row row-cols-3 gx-0">
-            <div id="log-col-left" class="col mx-0">
+            <div id="game-row" class="row py-0 gx-0 w-100">
+                <div id="game-div" class="col py-0 mx-0">
+                    <canvas id="game" width="1930" height="60" style="z-index: 1;"></canvas>
+                    <input id="replay-move-number" type="number" maxlength="4" autocomplete="off" enterkeyhint="go" style="position: relative; pointer-events: none; opacity: 0; font-size: 16px; z-index: -1;"></input>
+                    <p id="async-warning" class="fw-bold text-primary">Unless you arranged in advance, expect matches to be played asynchronously. Please stick with it for as many weeks as it takes.</p>
+                </div>
+                <div id="side-logs" class="col py-0 mx-0">
+                </div>
             </div>
-            <div id="log-col-right" class="col mx-0">
-            </div>
-            <div id="notes-col" class="col mx-0">
-            </div>
-        </div>
-        <div id="game-row" class="row py-0 gx-0 w-100">
-            <div id="game-div" class="col py-0 mx-0">
-                <canvas id="game" width="1930" height="60" style="z-index: 1;"></canvas>
-                <input id="replay-move-number" type="number" maxlength="4" autocomplete="off" enterkeyhint="go" style="position: relative; pointer-events: none; opacity: 0; font-size: 16px; z-index: -1;"></input>
-                <p id="async-warning" class="fw-bold text-primary">Unless you arranged in advance, expect matches to be played asynchronously. Please stick with it for as many weeks as it takes.</p>
-            </div>
-            <div id="side-logs" class="col py-0 mx-0">
-            </div>
-        </div>
-        <div id="bottom-notes" class="row py-0 w-100">
-            <div id="personal-notes-div" class="py-0 mx-0" style="min-width: 550px; max-width: 700px;">
-                {% if user.is_authenticated %}
-                    <textarea hidden id="personal-notes" rows="13" style="width: 100%; background-color: #f0f0f0; color: #000000;" placeholder="Personal Notes" maxlength="4000"></textarea>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-    <div class="py-1">
-        <div class="row row-cols-5">
-            <div class="col col-md-auto">
-                <button id="button-scale-50" class="btn btn-primary">Scale 50%</button>
-            </div>
-            <div class="col col-md-auto">
-                <button id="button-scale-60" class="btn btn-primary">Scale 60%</button>
-            </div>
-            <div class="col col-md-auto">
-                <button id="button-scale-67" class="btn btn-primary">Scale 2/3</button>
-            </div>
-            <div class="col col-md-auto">
-                <button id="button-scale-75" class="btn btn-primary">Scale 75%</button>
-            </div>
-            <div class="col col-md-auto">
-                <button id="button-scale-100" class="btn btn-primary">Scale 100%</button>
-            </div>
-            <div class="col col-md-auto">
-                <button id="button-scale-custom" class="btn btn-primary">Scale Custom %:</button>
-                <input type="text" id="custom-scale" placeholder="66.66666666667" style="width: 70px;">
+            <div id="bottom-notes" class="row py-0 w-100">
+                <div id="personal-notes-div" class="py-0 mx-0" style="min-width: 550px; max-width: 700px;">
+                    {% if user.is_authenticated %}
+                        <textarea hidden id="personal-notes" rows="13" style="width: 100%; background-color: #f0f0f0; color: #000000;" placeholder="Personal Notes" maxlength="4000"></textarea>
+                    {% endif %}
+                </div>
             </div>
         </div>
-        <div class="row row-cols-1">
-            <div class="col col-md-auto">
-                <input type="checkbox" id="save-cookie" class="form-check-input">
-                <label class="form-check-label" for="save-cookie">Save a cookie to this device to remember this setting in this browser.</label>
+        <div class="py-1">
+            <div class="row row-cols-5">
+                <div class="col col-md-auto">
+                    <button id="button-scale-50" class="btn btn-primary">Scale 50%</button>
+                </div>
+                <div class="col col-md-auto">
+                    <button id="button-scale-60" class="btn btn-primary">Scale 60%</button>
+                </div>
+                <div class="col col-md-auto">
+                    <button id="button-scale-67" class="btn btn-primary">Scale 2/3</button>
+                </div>
+                <div class="col col-md-auto">
+                    <button id="button-scale-75" class="btn btn-primary">Scale 75%</button>
+                </div>
+                <div class="col col-md-auto">
+                    <button id="button-scale-100" class="btn btn-primary">Scale 100%</button>
+                </div>
+                <div class="col col-md-auto">
+                    <button id="button-scale-custom" class="btn btn-primary">Scale Custom %:</button>
+                    <input type="text" id="custom-scale" placeholder="66.66666666667" style="width: 70px;">
+                </div>
+            </div>
+            <div class="row row-cols-1">
+                <div class="col col-md-auto">
+                    <input type="checkbox" id="save-cookie" class="form-check-input">
+                    <label class="form-check-label" for="save-cookie">Save a cookie to this device to remember this setting in this browser.</label>
+                </div>
             </div>
         </div>
-    </div>
+    </div></div></div>
     {{ match.match_id | json_script:"match-id" }}
     {{ match.player_count | json_script:"player-count" }}
     {{ match.growth_resources | json_script:"growth-resources" }}
