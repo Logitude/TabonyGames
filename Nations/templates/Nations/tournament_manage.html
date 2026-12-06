@@ -31,7 +31,7 @@
                                     </div>
                                 {% else %}
                                     <div class="col-6 px-0">
-                                        <label class="form-label" for="id_{{ field.name }}">{{ field.label }}</label>
+                                        <label class="form-label{% if user.dark_mode %} light-text{% endif %}" for="id_{{ field.name }}">{{ field.label }}</label>
                                         {% render_field field class="form-control" %}
                                     </div>
                                 {% endif %}

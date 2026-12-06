@@ -147,6 +147,7 @@ def profile(request):
         if form.is_valid() and nations_form.is_valid():
             user = request.user
             user.turn_notification_emails = form.cleaned_data.get('turn_notification_emails')
+            user.dark_mode = form.cleaned_data.get('dark_mode')
             user.save()
             nations_preferences = NationsPreferences.objects.get_or_create(player=request.user)[0]
             nations_preferences.colors = nations_form.cleaned_data.get('colors')

@@ -28,10 +28,39 @@
             font-size: 2rem !important;
         }
     </style>
+    {% if user.dark_mode %}
+        <style>
+            :root
+            {
+                --bs-body-color: #d0d0d0;
+                --bs-body-color-rgb: 208, 208, 208;
+            }
+            .card,
+            .card *:not(a):not(a *)
+            {
+                color: #000000;
+            }
+            .form-label,
+            .form-label *:not(a):not(a *)
+            {
+                color: #000000;
+            }
+            .dark-text,
+            .dark-text *:not(a):not(a *)
+            {
+                color: #000000;
+            }
+            .light-text,
+            .light-text *:not(a):not(a *)
+            {
+                color: #d0d0d0;
+            }
+        </style>
+    {% endif %}
     <title>{% if turns.Nations %}({{ turns.Nations }}) {% endif %}Tabony Games</title>
 </head>
-<body>
-    <nav class="navbar navbar-expand-lg" style="background-color: #f0f0f0; border-bottom: 2px solid black;">
+<body{% if user.dark_mode %} style="background-color: #505050;"{% endif %}>
+    <nav class="navbar navbar-expand-lg" style="background-color: {% if user.dark_mode %}#707070{% else %}#f0f0f0{% endif %}; border-bottom: 2px solid black;">
         <div class="container-fluid">
             <a class="navbar-brand me-auto" href="{% url 'home' %}">Tabony Games</a>
             <div class="navbar-nav">

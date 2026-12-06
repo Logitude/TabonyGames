@@ -2,8 +2,8 @@
 
 {% block content %}
     <h1>Archived Nations Matches</h1>
-    <p>Here lie matches that have not changed in more than a week.</p>
-    <p>They can be revived by taking a turn or joining/declining.</p>
+    <p class="fw-bold">Here lie matches that have not changed in more than a week.</p>
+    <p class="fw-bold">They can be revived by taking a turn or joining/declining.</p>
     <h1><a href="{% url 'Nations:archive_open' %}">Still Open</a></h1>
     <h1><a href="{% url 'Nations:archive_ongoing' %}">Possibly Ongoing</a></h1>
     <h1><a href="{% url 'Nations:archive_completed' %}">Completed</a></h1>

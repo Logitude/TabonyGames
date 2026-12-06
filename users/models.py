@@ -20,6 +20,7 @@ class User(AbstractUser):
     )
     email = models.EmailField()
     turn_notification_emails = models.BooleanField('Enable turn notification emails?', default=False)
+    dark_mode = models.BooleanField('Dark mode?', default=False)
     objects = UserManager()
 
 def get_deleted_user():

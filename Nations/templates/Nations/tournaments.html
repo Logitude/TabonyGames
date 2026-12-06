@@ -6,7 +6,7 @@
     <div class="py-1">
         {% if tournaments %}
             {% for tournament in tournaments %}
-                <div class="card my-3" style="background-color: #fae0ff;">
+                <div class="card my-3" style="background-color: {% if user.dark_mode %}#9977aa{% else %}#fae0ff{% endif %};">
                     <div>
                         Tournament #{{ tournament.pk }}
                     </div>

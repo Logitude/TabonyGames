@@ -1,4 +1,4 @@
-<div class="card my-2" style="background-color: #fffcee;">
+<div class="card my-2" style="background-color: {% if user.dark_mode %}#bbaa88{% else %}#fffcee{% endif %};">
     <div>
         Match: <span class="d-inline fw-bold">{{ match.match_id }}</span>{% if not match.last_chat_seen %} 💬{% endif %}
     </div>

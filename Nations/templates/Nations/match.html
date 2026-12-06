@@ -9,7 +9,7 @@
             font-size: 1.5rem;
         }
     </style>
-    <div class="container-fluid px-3 px-md-0"><div class="row"><div class="col">
+    <div class="container-fluid px-3 px-md-0{% if user.dark_mode %} dark-text{% endif %}"><div class="row"><div class="col">
         <p class="mx-2 my-0 font-size-15">Title: <span class="fw-bold">{{ match.title }}</span></p>
         <p class="mx-2 my-0 font-size-15">Type: <span class="fw-bold">{{ match.match_type }}</span>{% if match.house_rules %}, ({{ match.house_rules }}){% endif %}</p>
         <p class="mx-2 my-0 font-size-15" id="player-names"></p>
@@ -105,7 +105,7 @@
         const initial_replay_position = JSON.parse(document.getElementById('initial-replay-position').textContent);
 
         const websocket_prefix = {% if IN_PRODUCTION %}'wss://'{% else %}'ws://'{% endif %};
-        const background_color = '#fff8dc';
+        const background_color = '{% if user.dark_mode %}#aa9977{% else %}#fff8dc{% endif %}';
         const disabled_background_color = '#c0c0c0';
         const disabled_text_color = '#808080';
         const player_color_codes = {

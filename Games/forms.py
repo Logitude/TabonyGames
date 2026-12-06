@@ -25,7 +25,8 @@ class UserCreationFormWithEmail(UserCreationForm):
 
 class ProfileSettings(forms.ModelForm):
     turn_notification_emails = forms.BooleanField(required=False, label='Enable turn notification emails?', widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
+    dark_mode = forms.BooleanField(required=False, label='Dark mode?', widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
 
     class Meta:
         model = User
-        fields = ('turn_notification_emails',)
+        fields = ('turn_notification_emails', 'dark_mode')
