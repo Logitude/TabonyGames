@@ -66,7 +66,7 @@
             <div class="navbar-nav">
                 {% if user.is_authenticated %}
                     <span class="navbar-text py-0 me-3">Welcome, {{ user.username }}!</span>
-                    <a class="nav-link py-0" href="{% url 'profile' %}">Settings</a>
+                    <a class="nav-link py-0" href="{% url 'profile' %}">Settings <span style="background-color: #505050; color: #d0d0d0;">&lt;-Dark Mode</span></a>
                     <a class="nav-link py-0" href="{% url 'logout' %}">Log Out</a>
                 {% else %}
                     <a class="nav-link py-0" href="{% url 'signup' %}">Sign Up</a>
