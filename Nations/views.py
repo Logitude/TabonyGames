@@ -157,7 +157,8 @@ def open_matches(request):
         username = ''
     no_one = get_deleted_user()
     archive_threshold = make_aware(datetime.datetime.now() - datetime.timedelta(days=7))
-    matches = [MatchProperties(match) for match in Match.objects.filter(game_over=False, current_player=no_one, new_turn__gte=archive_threshold).order_by('match_id')]
+    match_query = Match.objects.filter(game_over=False, current_player=no_one, new_turn__gte=archive_threshold).order_by('match_id')
+    matches = [MatchProperties(match) for match in match_query]
     invited_matches = []
     open_matches = []
     joined_matches = []
@@ -185,19 +186,18 @@ def open_matches(request):
 def matches(request):
     no_one = get_deleted_user()
     archive_threshold = make_aware(datetime.datetime.now() - datetime.timedelta(days=7))
-    matches = [MatchProperties(match) for match in Match.objects.filter(game_over=False, new_turn__gte=archive_threshold).exclude(current_player=no_one).order_by('match_id')]
-    ongoing_matches = matches
-    ongoing_matches.sort(key=MatchProperties.new_turn.fget, reverse=True)
+    match_query = Match.objects.filter(game_over=False, new_turn__gte=archive_threshold).exclude(current_player=no_one).order_by('-new_turn')
+    matches = [MatchProperties(match) for match in match_query]
     return render(request, 'Nations/matches.html', {
         'IN_PRODUCTION': settings.IN_PRODUCTION,
         'turns': number_of_turns(request.user),
-        'ongoing_matches': ongoing_matches
+        'ongoing_matches': matches
     })
 
 def completed_matches(request):
     archive_threshold = make_aware(datetime.datetime.now() - datetime.timedelta(days=7))
-    matches = [MatchProperties(match) for match in Match.objects.filter(game_over=True, new_turn__gte=archive_threshold).order_by('match_id')]
-    matches.sort(key=MatchProperties.new_turn.fget, reverse=True)
+    match_query = Match.objects.filter(game_over=True, new_turn__gte=archive_threshold).order_by('-new_turn')
+    matches = [MatchProperties(match) for match in match_query]
     return render(request, 'Nations/completed_matches.html', {
         'IN_PRODUCTION': settings.IN_PRODUCTION,
         'turns': number_of_turns(request.user),
@@ -208,7 +208,8 @@ def completed_matches(request):
 def my_matches(request):
     username = request.user.username
     archive_threshold = make_aware(datetime.datetime.now() - datetime.timedelta(days=7))
-    matches = [MatchProperties(match_player.match, match_player) for match_player in MatchPlayer.objects.filter(player=request.user, match__new_turn__gte=archive_threshold)]
+    match_query = MatchPlayer.objects.filter(player=request.user, match__new_turn__gte=archive_threshold)
+    matches = [MatchProperties(match_player.match, match_player) for match_player in match_query]
     invited_matches = []
     my_turn_matches = []
     open_matches = []
@@ -254,7 +255,8 @@ def archive_open(request):
         username = ''
     no_one = get_deleted_user()
     archive_threshold = make_aware(datetime.datetime.now() - datetime.timedelta(days=7))
-    matches = [MatchProperties(match) for match in Match.objects.filter(game_over=False, current_player=no_one, new_turn__lt=archive_threshold).order_by('-match_id')]
+    match_query= Match.objects.filter(game_over=False, current_player=no_one, new_turn__lt=archive_threshold).order_by('-match_id')
+    matches = [MatchProperties(match) for match in match_query]
     invited_matches = []
     open_matches = []
     joined_matches = []
@@ -282,18 +284,18 @@ def archive_open(request):
 def archive_ongoing(request):
     no_one = get_deleted_user()
     archive_threshold = make_aware(datetime.datetime.now() - datetime.timedelta(days=7))
-    matches = [MatchProperties(match) for match in Match.objects.filter(game_over=False, new_turn__lt=archive_threshold).exclude(current_player=no_one).order_by('match_id')]
-    ongoing_matches = matches
-    ongoing_matches.sort(key=MatchProperties.new_turn.fget, reverse=True)
+    match_query = Match.objects.filter(game_over=False, new_turn__lt=archive_threshold).exclude(current_player=no_one).order_by('-new_turn')
+    matches = [MatchProperties(match) for match in match_query]
     return render(request, 'Nations/archive_ongoing.html', {
         'IN_PRODUCTION': settings.IN_PRODUCTION,
         'turns': number_of_turns(request.user),
-        'ongoing_matches': ongoing_matches
+        'ongoing_matches': matches
     })
 
 def archive_completed(request):
     archive_threshold = make_aware(datetime.datetime.now() - datetime.timedelta(days=7))
-    matches = [MatchProperties(match) for match in Match.objects.filter(game_over=True, new_turn__lt=archive_threshold).order_by('-match_id')]
+    match_query = Match.objects.filter(game_over=True, new_turn__lt=archive_threshold).order_by('-match_id')
+    matches = [MatchProperties(match) for match in match_query]
     return render(request, 'Nations/archive_completed.html', {
         'IN_PRODUCTION': settings.IN_PRODUCTION,
         'turns': number_of_turns(request.user),
@@ -304,7 +306,8 @@ def archive_completed(request):
 def archive_mine(request):
     username = request.user.username
     archive_threshold = make_aware(datetime.datetime.now() - datetime.timedelta(days=7))
-    matches = [MatchProperties(match_player.match, match_player) for match_player in MatchPlayer.objects.filter(player=request.user, match__new_turn__lt=archive_threshold)]
+    match_query = MatchPlayer.objects.filter(player=request.user, match__new_turn__lt=archive_threshold)
+    matches = [MatchProperties(match_player.match, match_player) for match_player in match_query]
     invited_matches = []
     my_turn_matches = []
     open_matches = []
@@ -371,7 +374,8 @@ def tournaments(request):
 
 def tournament(request, pk):
     tournament = get_object_or_404(Tournament, pk=pk)
-    matches = [MatchProperties(match) for match in tournament.matches.order_by('match_id')]
+    match_query = tournament.matches.order_by('match_id')
+    matches = [MatchProperties(match) for match in match_query]
     return render(request, 'Nations/tournament.html', {
         'IN_PRODUCTION': settings.IN_PRODUCTION,
         'turns': number_of_turns(request.user),
