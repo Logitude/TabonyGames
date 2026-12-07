@@ -2553,13 +2553,6 @@
                 'function': toggle_zoom,
                 'enabled': true
             });
-            draw.font = '32px sans-serif';
-            draw.textBaseline = 'top';
-            draw.textAlign = 'left';
-            draw_text('^ New Zoom Feature!', zoom_box[0] + 18, zoom_box[1] + 69);
-            draw.font = '40px sans-serif';
-            draw.textBaseline = 'middle';
-            draw.textAlign = 'center';
             if (round >= 1) {
                 var round_box = [...board_boxes['Round' + round]];
                 round_box[1] += vertical_offset;
