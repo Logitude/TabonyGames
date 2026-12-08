@@ -617,7 +617,6 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
             pass
 
     async def send_chat_log(self):
-        await self.update_last_chat_in_db()
         chat_log = await self.get_chat_log_from_db()
         message = {
             'chat_log': chat_log
@@ -626,6 +625,8 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
             await self.send_json(message)
         except Disconnected:
             pass
+        else:
+            await self.update_last_chat_in_db()
 
     async def chat_message(self, event):
         message = {
