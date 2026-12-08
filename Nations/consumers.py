@@ -234,20 +234,25 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
         match.save(update_fields['new_turn'])
 
     @database_sync_to_async
-    def get_chat_log_from_db(self):
+    def update_last_chat_in_db(self):
         match = self.match_info.match
         user = self.scope['user']
-        if user.is_authenticated:
-            try:
-                match_player = self.match_info.match_players[user.username]
-            except KeyError:
-                match_player = None
-        else:
-            match_player = None
-        chats = list(match.chats.all().order_by('pk'))
-        if match_player is not None and chats:
-            match_player.last_chat = chats[-1].pk
-            match_player.save(update_fields=['last_chat'])
+        if not user.is_authenticated:
+            return
+        try:
+            match_player = self.match_info.match_players[user.username]
+        except KeyError:
+            return
+        try:
+            last_chat = match.chats.latest('pk')
+        except NationsChat.DoesNotExist:
+            return
+        match_player.last_chat = last_chat.pk
+        match_player.save(update_fields=['last_chat'])
+
+    @database_sync_to_async
+    def get_chat_log_from_db(self):
+        chats = self.match_info.match.chats.all().order_by('pk')
         chat_log = []
         for chat in chats:
             chat_log.append({'timestamp': chat.created.isoformat(), 'player': chat.player.username, 'message': chat.message})
@@ -612,6 +617,7 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
             pass
 
     async def send_chat_log(self):
+        await self.update_last_chat_in_db()
         chat_log = await self.get_chat_log_from_db()
         message = {
             'chat_log': chat_log
@@ -633,7 +639,8 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
             await self.send_json(message)
         except Disconnected:
             pass
-        await self.get_chat_log_from_db()
+        else:
+            await self.update_last_chat_in_db()
 
     async def send_notes(self):
         notes = await self.get_notes()
