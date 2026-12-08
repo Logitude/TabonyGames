@@ -460,8 +460,8 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
         is_superuser = user.is_superuser
         if not self.match_info.game_over and (username == self.match_info.current_player or is_superuser):
             await self.make_move(move)
-            await self.send_match_info()
             await self.save_match()
+            await self.send_match_info()
             self.avoid_duplicate_updates = True
             group_message = {'type': 'state_change_message', 'move': move}
             await self.channel_layer.group_send(self.match_group_name, group_message)
