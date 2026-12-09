@@ -9,46 +9,52 @@
             font-size: 1.5rem;
         }
     </style>
-    <div class="container-fluid px-3 px-md-0{% if user.dark_mode %} dark-text{% endif %}"><div class="row"><div class="col">
+    <div id="outer-container" class="container-fluid px-3 px-md-0{% if user.dark_mode %} dark-text{% endif %}"><div class="row"><div class="col">
         <p class="mx-2 my-0 font-size-15">Title: <span class="fw-bold">{{ match.title }}</span></p>
         <p class="mx-2 my-0 font-size-15">Type: <span class="fw-bold">{{ match.match_type }}</span>{% if match.house_rules %}, ({{ match.house_rules }}){% endif %}</p>
         <p class="mx-2 my-0 font-size-15" id="player-names"></p>
         <div class="py-1 w-100">
-            <div id="vertical-logs" class="row py-0 w-100">
-                <div id="chat-log-div" class="py-0 mx-0" style="min-width: 550px; max-width: 700px;">
-                    <div class="border border-2 mw-100" id="chat-log" style="height: 290px; overflow-y: scroll; background-color: #f0f0f0; color: #000000;"></div>
-                    {% if user.is_authenticated %}
-                        <input type="text" id="chat-input" maxlength="255" placeholder="Consider all chat permanently public." style="width: 100%;" spellcheck="true" enterkeyhint="enter">
-                    {% else %}
-                        <input type="text" id="chat-input" maxlength="255" placeholder="Log in to chat." style="width: 100%;" disabled="true">
-                    {% endif %}
-                </div>
-                <div id="match-log-div" class="py-0 mx-0" style="min-width: 550px; max-width: 700px;">
-                    <textarea readonly id="match-log" rows="13" style="width: 100%; background-color: #000000; color: #e0e0e0;">Match Log</textarea>
+            <div id="vertical-container" class="container-fluid ps-3 pe-0 ms-0 d-none">
+                <div id="vertical-logs" class="row py-0 gx-0">
+                    <div id="chat-log-div" class="py-0 mx-0" style="min-width: 550px; max-width: 700px;">
+                        <div class="border border-2 mw-100" id="chat-log" style="height: 290px; overflow-y: scroll; background-color: #f0f0f0; color: #000000;"></div>
+                        {% if user.is_authenticated %}
+                            <input type="text" id="chat-input" maxlength="255" placeholder="Consider all chat permanently public." style="width: 100%;" spellcheck="true" enterkeyhint="enter">
+                        {% else %}
+                            <input type="text" id="chat-input" maxlength="255" placeholder="Log in to chat." style="width: 100%;" disabled="true">
+                        {% endif %}
+                    </div>
+                    <div id="match-log-div" class="py-0 mx-0" style="min-width: 550px; max-width: 700px;">
+                        <textarea readonly id="match-log" rows="13" style="width: 100%; background-color: #000000; color: #e0e0e0;">Match Log</textarea>
+                    </div>
                 </div>
             </div>
-            <div id="horizontal-logs" class="row row-cols-3 gx-0">
-                <div id="log-col-left" class="col mx-0">
-                </div>
-                <div id="log-col-right" class="col mx-0">
-                </div>
-                <div id="notes-col" class="col mx-0">
+            <div id="horizontal-container" class="container-fluid ps-3 pe-0 ms-0 d-none">
+                <div id="horizontal-logs" class="row gx-0">
+                    <div id="log-col-left" class="col-6" style="min-width: 0;">
+                    </div>
+                    <div id="log-col-right" class="col-6" style="min-width: 0;">
+                    </div>
+                    <div id="notes-col" class="col-4 d-none" style="min-width: 0;">
+                    </div>
                 </div>
             </div>
             <div id="game-row" class="row py-0 gx-0 w-100">
                 <div id="game-div" class="col py-0 mx-0">
                     <canvas id="game" width="1930" height="60" style="z-index: 1;"></canvas>
-                    <input id="replay-move-number" type="number" maxlength="4" autocomplete="off" enterkeyhint="go" style="position: relative; pointer-events: none; opacity: 0; font-size: 16px; z-index: -1;"></input>
+                    <input id="replay-move-number" type="number" maxlength="4" autocomplete="off" enterkeyhint="go" style="position: relative; pointer-events: none; opacity: 0; font-size: 16px; z-index: -1;">
                     <p id="async-warning" class="fw-bold text-primary">Unless you arranged in advance, expect matches to be played asynchronously. Please stick with it for as many weeks as it takes.</p>
                 </div>
-                <div id="side-logs" class="col py-0 mx-0">
+                <div id="side-logs" class="col py-0 mx-0 d-none">
                 </div>
             </div>
-            <div id="bottom-notes" class="row py-0 w-100">
-                <div id="personal-notes-div" class="py-0 mx-0" style="min-width: 550px; max-width: 700px;">
-                    {% if user.is_authenticated %}
-                        <textarea hidden id="personal-notes" rows="13" style="width: 100%; background-color: #f0f0f0; color: #000000;" placeholder="Personal Notes" maxlength="4000"></textarea>
-                    {% endif %}
+            <div id="bottom-container" class="container-fluid ps-3 pe-0 ms-0 d-none">
+                <div id="bottom-notes" class="row ps-3 pe-0 py-0 gx-0">
+                    <div id="personal-notes-div" class="py-0 mx-0" style="min-width: 550px; max-width: 700px;">
+                        {% if user.is_authenticated %}
+                            <textarea hidden id="personal-notes" rows="13" style="width: 100%; background-color: #f0f0f0; color: #000000;" placeholder="Personal Notes" maxlength="4000"></textarea>
+                        {% endif %}
+                    </div>
                 </div>
             </div>
         </div>
@@ -1671,7 +1677,7 @@
         content_div.style.paddingRight = '0px';
         content_div.style.marginLeft = '0px';
         content_div.style.marginRight = '0px';
-        content_div.style.width = '100%';
+        content_div.classList.add('w-100');
 
         var canvas_width = player_count < 6 ? 1930 : 2110;
         var canvas_height = 60;
@@ -1786,21 +1792,27 @@
 
         var logs_position_state = 'unset';
         function position_logs() {
+            var outer_container = document.getElementById('outer-container');
             var game_div = document.getElementById('game-div');
             var game_canvas = document.getElementById('game');
             var match_log_div = document.getElementById('match-log-div');
             var chat_log_div = document.getElementById('chat-log-div');
             var personal_notes_div = document.getElementById('personal-notes-div');
+            var vertical_container = document.getElementById('vertical-container');
             var vertical_logs = document.getElementById('vertical-logs');
+            var horizontal_container = document.getElementById('horizontal-container');
             var horizontal_logs = document.getElementById('horizontal-logs');
             var log_col_left = document.getElementById('log-col-left');
             var log_col_right = document.getElementById('log-col-right');
             var notes_col = document.getElementById('notes-col');
             var game_row = document.getElementById('game-row');
             var side_logs = document.getElementById('side-logs');
+            var bottom_container = document.getElementById('bottom-container');
             var bottom_notes = document.getElementById('bottom-notes');
-            var view_width = document.documentElement.clientWidth;
-            var right_side_width = view_width - game_canvas.width;
+            const view_width = document.documentElement.clientWidth;
+            const right_side_width = view_width - game_canvas.width;
+            const outer_left_padding = parseFloat(window.getComputedStyle(outer_container).paddingLeft);
+            const log_width = (view_width - outer_left_padding) + 'px';
             game_div.style.width = game_canvas.width + 'px';
             game_div.style['max-width'] = game_div.style.width;
             if (right_side_width >= 550) {
@@ -1810,60 +1822,61 @@
                     side_logs.appendChild(chat_log_div);
                     side_logs.appendChild(match_log_div);
                     side_logs.appendChild(personal_notes_div);
-                    log_col_left.style['min-width'] = '0px';
-                    log_col_right.style['min-width'] = '0px';
-                    notes_col.style['min-width'] = '0px';
-                    log_col_left.style['max-width'] = '0px';
-                    log_col_right.style['max-width'] = '0px';
-                    notes_col.style['max-width'] = '0px';
+                    side_logs.classList.remove('d-none');
+                    vertical_container.classList.add('d-none');
+                    horizontal_container.classList.add('d-none');
+                    bottom_container.classList.add('d-none');
                     logs_position_state = 'large';
                 }
-            } else if (view_width >= 1650) {
+            } else if (view_width >= 1666) {
                 game_row.style['min-width'] = game_canvas.width + 'px';
-                side_logs.style['max-width'] = '0px';
+                horizontal_container.style['width'] = view_width + 'px';
                 if (logs_position_state != 'medium-large') {
                     log_col_left.appendChild(match_log_div);
                     log_col_right.appendChild(chat_log_div);
                     notes_col.appendChild(personal_notes_div);
-                    horizontal_logs.style['min-width'] = '1650px';
-                    log_col_left.style['min-width'] = '550px';
-                    log_col_right.style['min-width'] = '550px';
-                    notes_col.style['min-width'] = '550px';
-                    log_col_left.style['max-width'] = '700px';
-                    log_col_right.style['max-width'] = '700px';
-                    notes_col.style['max-width'] = '700px';
+                    horizontal_container.style['min-width'] = '1666px';
+                    horizontal_container.style['max-width'] = '2116px';
+                    side_logs.classList.add('d-none');
+                    vertical_container.classList.add('d-none');
+                    horizontal_container.classList.remove('d-none');
+                    bottom_container.classList.add('d-none');
+                    log_col_left.classList.replace('col-6', 'col-4');
+                    log_col_right.classList.replace('col-6', 'col-4');
+                    notes_col.classList.remove('d-none');
                     logs_position_state = 'medium-large';
                 }
-            } else if (view_width >= 1100) {
+            } else if (view_width >= 1116) {
                 game_row.style['min-width'] = game_canvas.width + 'px';
-                side_logs.style['max-width'] = '0px';
+                horizontal_container.style['width'] = view_width + 'px';
+                bottom_container.style['width'] = log_width;
                 if (logs_position_state != 'medium') {
                     log_col_left.appendChild(match_log_div);
                     log_col_right.appendChild(chat_log_div);
                     bottom_notes.appendChild(personal_notes_div);
-                    horizontal_logs.style['min-width'] = '1100px';
-                    log_col_left.style['min-width'] = '550px';
-                    log_col_right.style['min-width'] = '550px';
-                    notes_col.style['min-width'] = '550px';
-                    log_col_left.style['max-width'] = '700px';
-                    log_col_right.style['max-width'] = '700px';
-                    notes_col.style['max-width'] = '700px';
+                    horizontal_container.style['min-width'] = '1116px';
+                    horizontal_container.style['max-width'] = '1416px';
+                    side_logs.classList.add('d-none');
+                    vertical_container.classList.add('d-none');
+                    horizontal_container.classList.remove('d-none');
+                    bottom_container.classList.remove('d-none');
+                    log_col_left.classList.replace('col-4', 'col-6');
+                    log_col_right.classList.replace('col-4', 'col-6');
+                    notes_col.classList.add('d-none');
                     logs_position_state = 'medium';
                 }
             } else {
                 game_row.style['min-width'] = game_canvas.width + 'px';
-                side_logs.style['max-width'] = '0px';
+                vertical_container.style['width'] = log_width;
+                bottom_container.style['width'] = log_width;
                 if (logs_position_state != 'small') {
                     vertical_logs.appendChild(chat_log_div);
                     vertical_logs.appendChild(match_log_div);
                     bottom_notes.appendChild(personal_notes_div);
-                    horizontal_logs.style['min-width'] = '0px';
-                    log_col_left.style['min-width'] = '0px';
-                    log_col_right.style['min-width'] = '0px';
-                    notes_col.style['min-width'] = '0px';
-                    log_col_left.style['max-width'] = '0px';
-                    log_col_right.style['max-width'] = '0px';
-                    notes_col.style['max-width'] = '0px';
+                    side_logs.classList.add('d-none');
+                    vertical_container.classList.remove('d-none');
+                    horizontal_container.classList.add('d-none');
+                    bottom_container.classList.remove('d-none');
                     logs_position_state = 'small';
                 }
             }
