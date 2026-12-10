@@ -1513,13 +1513,11 @@
                 draw_if_loaded();
             {% if user.is_authenticated %}
             } else if (data && Object.hasOwn(data, 'notes')) {
-                if (prev_notes === null) {
-                    var notes = document.getElementById('personal-notes');
-                    notes.value = data['notes'];
-                    prev_notes = notes.value;
-                    if (state && state['player_order'] && state['player_order'].includes(username)) {
-                        notes.hidden = false;
-                    }
+                var notes = document.getElementById('personal-notes');
+                notes.value = data['notes'];
+                prev_notes = notes.value;
+                if (state && state['player_order'] && state['player_order'].includes(username)) {
+                    notes.hidden = false;
                 }
             } else if (data && Object.hasOwn(data, 'turns')) {
                 const turns = data['turns'];

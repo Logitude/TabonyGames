@@ -51,6 +51,9 @@ class NationsConsumer(AsyncJsonWebsocketConsumer):
     async def new_turn(self, event):
         await self.send_turns_info()
 
+    async def notes_update(self, event):
+        pass
+
     async def send_turns_info(self):
         number_of_turns = await self.get_number_of_turns_from_db()
         try:
@@ -106,6 +109,7 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
         self.replay_info = MatchInfo(self.scope['url_route']['kwargs']['match_id'])
         self.sent_initial_info = False
         self.avoid_duplicate_updates = False
+        self.avoid_notes_update_feedback = False
         self.match_group_name = f'nations_match_{self.match_info.match_id}'
         await self.channel_layer.group_add(self.match_group_name, self.channel_name)
         user = self.scope['user']
@@ -270,16 +274,14 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
             match_player.save(update_fields=['last_chat'])
         return chat
 
-    async def get_notes(self):
+    @database_sync_to_async
+    def get_notes_from_db(self):
         user = self.scope['user']
-        if user.is_authenticated:
-            try:
-                match_player = self.match_info.match_players[user.username]
-            except KeyError:
-                match_player = None
-        else:
-            match_player = None
-        if match_player is None:
+        if not user.is_authenticated:
+            return ''
+        try:
+            match_player = self.match_info.match.players.get(player=user)
+        except MatchPlayer.DoesNotExist:
             return ''
         return match_player.notes
 
@@ -484,7 +486,10 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
         try:
             await self.send_json(message)
         except Disconnected:
-            pass
+            return
+        user = self.scope['user']
+        self.avoid_notes_update_feedback = True
+        await self.channel_layer.group_send(f'nations_notifications_{user.pk}', {'type': 'notes_update'})
 
     async def adjust_replay_position(self, position, command):
         for (command_type, command_value) in command.items():
@@ -560,6 +565,12 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
     async def new_turn(self, event):
         await self.send_turns_info()
 
+    async def notes_update(self, event):
+        if self.avoid_notes_update_feedback:
+            self.avoid_notes_update_feedback = False
+            return
+        await self.send_notes()
+
     async def send_match_info(self):
         if self.replay_info.move_number is not None:
             await self.send_replay_info()
@@ -624,9 +635,8 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
         try:
             await self.send_json(message)
         except Disconnected:
-            pass
-        else:
-            await self.update_last_chat_in_db()
+            return
+        await self.update_last_chat_in_db()
 
     async def chat_message(self, event):
         message = {
@@ -639,12 +649,11 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
         try:
             await self.send_json(message)
         except Disconnected:
-            pass
-        else:
-            await self.update_last_chat_in_db()
+            return
+        await self.update_last_chat_in_db()
 
     async def send_notes(self):
-        notes = await self.get_notes()
+        notes = await self.get_notes_from_db()
         message = {
             'notes': notes
         }

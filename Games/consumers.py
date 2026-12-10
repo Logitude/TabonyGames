@@ -39,6 +39,9 @@ class GamesConsumer(AsyncJsonWebsocketConsumer):
     async def new_turn(self, event):
         await self.send_turns_info()
 
+    async def notes_update(self, event):
+        pass
+
     async def send_turns_info(self):
         number_of_turns = await self.get_number_of_turns_from_db()
         try:
