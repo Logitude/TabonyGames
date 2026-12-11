@@ -175,11 +175,18 @@ if IN_PRODUCTION:
     LOGGING = {
         'version': 1,
         'disable_existing_loggers': False,
+        'formatters': {
+            'timestamped': {
+                'format': '{asctime} {levelname} {name} {message}',
+                'style': '{',
+            },
+        },
         'handlers': {
             'file': {
                 'level': 'WARNING',
                 'class': 'logging.FileHandler',
                 'filename': BASE_DIR.parent.parent.parent.parent / 'logs' / 'django.log',
+                'formatter': 'timestamped',
             },
         },
         'loggers': {
