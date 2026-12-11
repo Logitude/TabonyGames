@@ -157,8 +157,10 @@
                 clear_reopen_timer();
                 if (!info_socket || !(info_socket_open || info_socket_connecting)) {
                     if (info_socket) {
-                        info_socket.addEventListener('error', (event) => {});
-                        info_socket.addEventListener('close', (event) => {});
+                        info_socket.removeEventListener('message', received_message);
+                        info_socket.removeEventListener('open', opened);
+                        info_socket.removeEventListener('close', closed);
+                        info_socket.removeEventListener('error', errored);
                         info_socket.close();
                         info_socket = null;
                     }

@@ -20,8 +20,11 @@ import asyncio
 import json
 import datetime
 import logging
+import time
 
 logger = logging.getLogger(__name__)
+
+SLOW_MOVE_LOG_THRESHOLD = 0.25
 
 class TerminatePlay(Exception):
     pass
@@ -461,9 +464,21 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
         username = user.username
         is_superuser = user.is_superuser
         if not self.match_info.game_over and (username == self.match_info.current_player or is_superuser):
+            started = time.monotonic()
             await self.make_move(move)
-            await self.save_match()
-            await self.send_match_info()
+            made_move = time.monotonic()
+            try:
+                await self.save_match()
+            except Exception:
+                logger.exception('save_match failed (match %s, user %s)', self.match_info.match_id, username)
+                raise
+            saved = time.monotonic()
+            reply_sent = await self.send_match_info()
+            finished = time.monotonic()
+            if reply_sent is False:
+                logger.warning('Move reply not delivered, client already disconnected (match %s, user %s)', self.match_info.match_id, username)
+            if finished - started > SLOW_MOVE_LOG_THRESHOLD:
+                logger.warning('Slow move (match %s, user %s): make_move %.3fs, save_match %.3fs, send_match_info %.3fs', self.match_info.match_id, username, made_move - started, saved - made_move, finished - saved)
             self.avoid_duplicate_updates = True
             group_message = {'type': 'state_change_message', 'move': move}
             await self.channel_layer.group_send(self.match_group_name, group_message)
@@ -596,11 +611,13 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
             'state': self.match_info.state,
             'log': self.match_info.log
         }
+        delivered = True
         try:
             await self.send_json(message)
         except Disconnected:
-            pass
+            delivered = False
         self.sent_initial_info = True
+        return delivered
 
     async def send_replay_info(self):
         self.replay_info.state['round_starts'] = dict(self.match_info.state['round_starts'])

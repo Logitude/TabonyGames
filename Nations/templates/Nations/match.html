@@ -1378,6 +1378,8 @@
         var reopen_timer = null;
         const reopen_initial_timeout = 200;
         var reopen_timeout = reopen_initial_timeout;
+        var move_reply_timer = null;
+        const move_reply_timeout = 3000;
         var notes_timer = null;
         var page_title = '{% if turns %}({{ turns }}) {% endif %}Nations';
 
@@ -1479,6 +1481,7 @@
                 player_names.innerHTML = 'Players: <span class="fw-bold">' + player_html_parts.join(', ') + '</span>';
             }
             if (data && data['state']) {
+                clear_move_reply_timer();
                 new_state = true;
                 state = data['state'];
                 replaying = data['replaying'];
@@ -1554,11 +1557,18 @@
             set_reopen_timer();
         }
 
+        function detach_match_socket(socket) {
+            socket.removeEventListener('message', receive_message);
+            socket.removeEventListener('open', match_socket_opened);
+            socket.removeEventListener('close', match_socket_closed);
+            socket.removeEventListener('error', match_socket_errored);
+        }
+
         function reopen_match_socket_if_necessary(event) {
             clear_reopen_timer();
             if (!match_socket || !(match_socket_open || match_socket_connecting)) {
                 if (match_socket) {
-                    match_socket.addEventListener('close', (event) => {});
+                    detach_match_socket(match_socket);
                     match_socket.close();
                     match_socket = null;
                 }
@@ -1591,6 +1601,30 @@
             }
         }
 
+        function clear_move_reply_timer() {
+            if (move_reply_timer) {
+                clearTimeout(move_reply_timer);
+                move_reply_timer = null;
+            }
+        }
+
+        function start_move_reply_timer() {
+            clear_move_reply_timer();
+            move_reply_timer = setTimeout(move_reply_timed_out, move_reply_timeout);
+        }
+
+        function move_reply_timed_out() {
+            move_reply_timer = null;
+            if (new_state) {
+                return;
+            }
+            add_log_message('No reply to the last move after ' + move_reply_timeout + ' ms; reconnecting.');
+            match_socket_open = false;
+            match_socket_connecting = false;
+            reopen_timeout = reopen_initial_timeout;
+            reopen_match_socket_if_necessary(null);
+        }
+
         document.addEventListener('visibilitychange', (event) =>
             {
                 if (!document.hidden) {
@@ -1620,6 +1654,7 @@
                     if ('move' in move) {
                         moving_enabled = false;
                         new_state = false;
+                        start_move_reply_timer();
                     }
                 } else if (reopen_timeout < 100000) {
                     setTimeout(actually_send_message, 100);
