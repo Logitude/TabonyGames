@@ -231,11 +231,17 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
         match.save(update_fields=['new_turn'])
 
     @database_sync_to_async
-    def remove_player_from_match_db(self, player):
-        match_player = self.match_info.match_players[player.username]
+    def remove_player_from_match_db(self):
+        user = self.scope['user']
+        if not user.is_authenticated:
+            return
+        try:
+            match_player = self.match_info.match.players.get(player=user)
+        except MatchPlayer.DoesNotExist:
+            return
         match_player.delete()
-        match.new_turn = Now()
-        match.save(update_fields['new_turn'])
+        self.match_info.match.new_turn = Now()
+        self.match_info.match.save(update_fields=['new_turn'])
 
     @database_sync_to_async
     def update_last_chat_in_db(self):
@@ -288,16 +294,14 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
     @database_sync_to_async
     def save_notes_to_db(self, notes):
         user = self.scope['user']
-        if user.is_authenticated:
-            try:
-                match_player = self.match_info.match_players[user.username]
-            except KeyError:
-                match_player = None
-        else:
-            match_player = None
-        if match_player is not None:
-            match_player.notes = notes[:4000]
-            match_player.save(update_fields=['notes'])
+        if not user.is_authenticated:
+            return
+        try:
+            match_player = self.match_info.match_players[user.username]
+        except KeyError:
+            return
+        match_player.notes = notes[:4000]
+        match_player.save(update_fields=['notes'])
 
     @database_sync_to_async
     def get_number_of_turns_from_db(self):
@@ -446,7 +450,7 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
         user = self.scope['user']
         if not user.is_authenticated:
             return
-        await self.remove_player_from_match_db(user)
+        await self.remove_player_from_match_db()
         await self.get_match_info()
         await self.send_match_info()
         self.avoid_duplicate_updates = True
