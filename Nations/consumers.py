@@ -334,23 +334,11 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
             return option
 
         replay = '\n'.join(self.match_info.replay_lines).strip() + '\n'
-        try:
-            nations_match = nations.Match(move_getter=move_getter, replay=replay)
-        except Exception:
-            logger.warning('Failed to instantiate Nations match:')
-            logger.warning(replay)
-            logger.warning(move)
-            logger.warning(self.match_info.match_id)
-            logger.warning([player.username for player in self.match_info.players])
-            import traceback
-            traceback.print_exc()
+        nations_match = nations.Match(move_getter=move_getter, replay=replay)
         try:
             nations_match.play()
         except TerminatePlay:
             pass
-        except Exception:
-            import traceback
-            traceback.print_exc()
         self.match_info.log = nations_match.get_log()
         self.match_info.state = nations_match.get_state()
         if move is not None and move != 'UNDO' and not self.match_info.state['invalid_move']:
