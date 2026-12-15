@@ -157,6 +157,8 @@ USE_I18N = False
 
 USE_L10N = False
 
+if IN_PRODUCTION:
+    TIME_ZONE = 'UTC'
 USE_TZ = True
 
 STATIC_URL = '/static/'
