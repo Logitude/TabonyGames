@@ -105,8 +105,10 @@ class MatchInfo:
 
 class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
     async def connect(self):
-        self.match_info = MatchInfo(self.scope['url_route']['kwargs']['match_id'])
-        self.replay_info = MatchInfo(self.scope['url_route']['kwargs']['match_id'])
+        match_id = self.scope['url_route']['kwargs']['match_id']
+        self.match_info = MatchInfo(match_id)
+        self.replay_info = MatchInfo(match_id)
+        self.get_match_info()
         self.sent_initial_info = False
         self.avoid_duplicate_updates = False
         self.avoid_notes_update_feedback = False
@@ -138,7 +140,7 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
         try:
             match = Match.objects.get(match_id=self.match_info.match_id)
         except Match.DoesNotExist:
-            return (None, None, None)
+            return (None, None, None, None)
         match_players = match.players.all().order_by('pk')
         players = [match_player.player for match_player in match_players][:match.player_count]
         return (match, players, match_players, match.current_player.username)
@@ -245,7 +247,6 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
 
     @database_sync_to_async
     def update_last_chat_in_db(self):
-        match = self.match_info.match
         user = self.scope['user']
         if not user.is_authenticated:
             return
@@ -254,7 +255,7 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
         except KeyError:
             return
         try:
-            last_chat = match.chats.latest('pk')
+            last_chat = self.match_info.match.chats.latest('pk')
         except NationsChat.DoesNotExist:
             return
         match_player.last_chat = last_chat.pk
