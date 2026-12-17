@@ -9,7 +9,6 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth import logout
 from django.contrib import messages
 from django.utils.timezone import make_aware
-from django.apps import apps
 
 from users.models import User, is_superuser
 from Nations.models import NationsPreferences, Match as NationsMatch, MatchPlayer as NationsMatchPlayer
@@ -17,6 +16,9 @@ from Nations.forms import NationsPreferencesForm
 from Games.forms import UserCreationFormWithEmail, ProfileSettings
 
 import datetime
+import logging
+
+logger = logging.getLogger(__name__)
 
 def number_of_turns(user):
     if not user.is_authenticated:
@@ -42,78 +44,14 @@ You now have an account at https://{hostname} where you can play the board game(
 
 Enjoy!
 """
-    if settings.USE_AMAZON_SES:
-        games_app_config = apps.get_app_config('Games')
-        try:
-            response = games_app_config.aws_email_client.send_email(
-                Destination={
-                    'ToAddresses': [
-                        user.email,
-                    ],
-                },
-                Message={
-                    'Body': {
-                        'Text': {
-                            'Charset': 'UTF-8',
-                            'Data': body,
-                        },
-                    },
-                    'Subject': {
-                        'Charset': 'UTF-8',
-                        'Data': subject,
-                    },
-                },
-                Source=settings.DEFAULT_FROM_EMAIL,
-            )
-        except Exception:
-            pass
-    else:
-        send_mail(
-            subject,
-            body,
-            None,
-            [user.email],
-            fail_silently=True
-        )
+    send_mail(subject, body, None, [user.email])
 
 def inform_me(user):
     subject = 'New registration at Tabony Games!'
     body = f"""\
 {user.username} signed up!
 """
-    if settings.USE_AMAZON_SES:
-        games_app_config = apps.get_app_config('Games')
-        try:
-            response = games_app_config.aws_email_client.send_email(
-                Destination={
-                    'ToAddresses': [
-                        settings.HELP_EMAIL,
-                    ],
-                },
-                Message={
-                    'Body': {
-                        'Text': {
-                            'Charset': 'UTF-8',
-                            'Data': body,
-                        },
-                    },
-                    'Subject': {
-                        'Charset': 'UTF-8',
-                        'Data': subject,
-                    },
-                },
-                Source=settings.DEFAULT_FROM_EMAIL,
-            )
-        except Exception:
-            pass
-    else:
-        send_mail(
-            subject,
-            body,
-            None,
-            [settings.HELP_EMAIL],
-            fail_silently=True
-        )
+    send_mail(subject, body, None, [settings.HELP_EMAIL])
 
 def sign_up(request):
     if request.method == 'POST':
@@ -124,8 +62,11 @@ def sign_up(request):
             password = form.cleaned_data.get('password1')
             user = authenticate(username=username, password=password)
             login(request, user)
-            welcome(user)
-            inform_me(user)
+            for send in (welcome, inform_me):
+                try:
+                    send(user)
+                except Exception:
+                    logger.exception('Sign-up email %s for %s failed.', send.__name__, username)
             return redirect('home')
     else:
         form = UserCreationFormWithEmail()

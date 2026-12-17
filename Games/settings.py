@@ -103,14 +103,21 @@ SITE_ID = 1
 
 USE_AMAZON_SES = IN_PRODUCTION
 
+EMAIL_BACKEND = 'Games.mail_backend.FallbackEmailBackend'
 if USE_AMAZON_SES:
-    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-    EMAIL_HOST = 'email-smtp.us-east-2.amazonaws.com'
-    EMAIL_PORT = 587
-    EMAIL_HOST_USER = AWS_ACCESS_KEY_ID
-    EMAIL_HOST_PASSWORD = AWS_SMTP_PASSWORD
-    EMAIL_USE_TLS = True
-    EMAIL_TIMEOUT = 6.0
+    EMAIL_METHODS = ['ses_api', 'ses_smtp', 'local_smtp']
+else:
+    EMAIL_METHODS = ['local_smtp']
+
+SES_SMTP_HOST = 'email-smtp.us-east-2.amazonaws.com'
+SES_SMTP_PORT = 587
+SES_SMTP_USER = AWS_ACCESS_KEY_ID
+SES_SMTP_PASSWORD = AWS_SMTP_PASSWORD
+SES_SMTP_TIMEOUT = 6.0
+
+EMAIL_HOST = 'localhost'
+EMAIL_PORT = 25
+EMAIL_TIMEOUT = 10.0
 
 if IN_PRODUCTION:
     DATABASES = {

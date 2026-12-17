@@ -1,14 +1,11 @@
-from asgiref.sync import sync_to_async
 from channels.db import database_sync_to_async, aclose_old_connections
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
-from django.conf import settings
 from django.db import transaction
 from django.urls import reverse
 from django.contrib.sites.models import Site
 from django.core.mail import send_mail
 from django.db.models.functions import Now
 from django.utils.timezone import make_aware
-from django.apps import apps
 from autobahn.exception import Disconnected
 
 from users.models import User, get_deleted_user
@@ -17,6 +14,7 @@ from .models import Match, MatchPlayer, NationsChat
 from . import nations
 
 import asyncio
+import concurrent.futures
 import json
 import datetime
 import logging
@@ -25,6 +23,26 @@ logger = logging.getLogger(__name__)
 
 class TerminatePlay(Exception):
     pass
+
+background_tasks = set()
+
+def background_task_done(task):
+    background_tasks.discard(task)
+    if task.cancelled():
+        return
+    exception = task.exception()
+    if exception is not None:
+        logger.error('Background task failed: %s', task.get_name(), exc_info=exception)
+
+def start_background_task(coroutine, name):
+    task = asyncio.create_task(coroutine, name=name)
+    background_tasks.add(task)
+    task.add_done_callback(background_task_done)
+
+email_executor = concurrent.futures.ThreadPoolExecutor(max_workers=4, thread_name_prefix='email')
+
+def send_email(address, subject, body):
+    send_mail(subject, body, None, [address])
 
 class NationsConsumer(AsyncJsonWebsocketConsumer):
     async def connect(self):
@@ -663,23 +681,18 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
             current_player_user = await self.get_user_from_db(self.match_info.current_player)
             await self.channel_layer.group_send(f'nations_notifications_{current_player_user.pk}', {'type': 'new_turn'})
             if current_player_user.turn_notification_emails:
-                event_loop = asyncio.get_event_loop()
-                event_loop.create_task(self.notify_user(self.match_info.current_player, False))
+                self.notify_by_email(current_player_user, False)
         if self.match_info.game_over:
             for player in self.match_info.players:
                 if player.turn_notification_emails:
-                    event_loop = asyncio.get_event_loop()
-                    event_loop.create_task(self.notify_user(player.username, True))
+                    self.notify_by_email(player, True)
 
-    async def notify_user(self, username, game_over):
-        user = await self.get_user_from_db(username)
-        try:
-            await asyncio.wait_for(self.notify_email(user, game_over), timeout=1.0)
-        except TimeoutError:
-            return
+    def notify_by_email(self, user, game_over):
+        name = f'Nations match {self.match_info.match_id} email to {user.username} (game_over={game_over})'
+        start_background_task(self.notify_by_email_in_background(user, game_over), name)
 
-    async def notify_email(self, user, game_over):
-        hostname = (await sync_to_async(Site.objects.get_current)()).domain
+    async def notify_by_email_in_background(self, user, game_over):
+        hostname = (await database_sync_to_async(Site.objects.get_current)()).domain
         match_url = reverse('Nations:match', kwargs={'pk': str(self.match_info.match_id)})
         if game_over:
             subject = f'[Tabony Games] Nations match {self.match_info.match_id} complete!'
@@ -695,36 +708,4 @@ See the results at https://{hostname}{match_url}
 
 It's your turn in https://{hostname}{match_url}
 """
-        if settings.USE_AMAZON_SES:
-            games_app_config = apps.get_app_config('Games')
-            try:
-                response = games_app_config.aws_email_client.send_email(
-                    Destination={
-                        'ToAddresses': [
-                            user.email,
-                        ],
-                    },
-                    Message={
-                        'Body': {
-                            'Text': {
-                                'Charset': 'UTF-8',
-                                'Data': body,
-                            },
-                        },
-                        'Subject': {
-                            'Charset': 'UTF-8',
-                            'Data': subject,
-                        },
-                    },
-                    Source=settings.DEFAULT_FROM_EMAIL,
-                )
-            except Exception:
-                pass
-        else:
-            send_mail(
-                subject,
-                body,
-                None,
-                [user.email],
-                fail_silently=True
-            )
+        await asyncio.get_running_loop().run_in_executor(email_executor, send_email, user.email, subject, body)
