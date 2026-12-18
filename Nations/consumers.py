@@ -1,6 +1,6 @@
 from channels.db import database_sync_to_async, aclose_old_connections
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
-from django.db import transaction
+from django.db import connection, transaction
 from django.urls import reverse
 from django.contrib.sites.models import Site
 from django.core.mail import send_mail
@@ -218,6 +218,9 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
     @database_sync_to_async
     @transaction.atomic
     def save_match(self):
+        if connection.vendor == 'postgresql':
+            with connection.cursor() as cursor:
+                cursor.execute('SET LOCAL synchronous_commit = off')
         self.save_match_to_db()
         if self.match_info.state is not None:
             for player in self.match_info.players:
