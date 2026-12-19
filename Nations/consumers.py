@@ -142,15 +142,6 @@ class MatchInfo:
         self.match = None
         self.players = None
         self.match_players = None
-        self.player_count = None
-        self.growth_resources = None
-        self.fixed_initial_player_order = None
-        self.extra_draft_nations = None
-        self.resource_remainder_tiebreaker = None
-        self.card_draw_limits = None
-        self.weighted_card_draw = None
-        self.korea_nerf = None
-        self.lincoln_nerf = None
         self.player_growth_resources = None
         self.replay_lines = []
         self.move_number = None
@@ -161,14 +152,14 @@ class MatchInfo:
         self.state = None
 
     def rules(self):
-        rules = {'growth_resources': self.growth_resources}
-        if self.growth_resources < 0:
+        rules = {'growth_resources': self.match.growth_resources}
+        if self.match.growth_resources < 0:
             rules['player_growth_resources'] = self.player_growth_resources
         for rule in ('fixed_initial_player_order', 'resource_remainder_tiebreaker', 'card_draw_limits', 'weighted_card_draw', 'korea_nerf', 'lincoln_nerf'):
-            if getattr(self, rule):
+            if getattr(self.match, rule):
                 rules[rule] = True
-        if self.extra_draft_nations != 0:
-            rules['extra_draft_nations'] = self.extra_draft_nations
+        if self.match.extra_draft_nations != 0:
+            rules['extra_draft_nations'] = self.match.extra_draft_nations
         return rules
 
 class NationsMatchConsumer(ErrorReportingConsumer):
@@ -176,10 +167,10 @@ class NationsMatchConsumer(ErrorReportingConsumer):
 
     async def connect(self):
         match_id = self.scope['url_route']['kwargs']['match_id']
+        if not await self.match_exists_in_db(match_id):
+            raise DenyConnection()
         self.match_info = MatchInfo(match_id)
         self.replay_info = MatchInfo(match_id)
-        if not await self.match_exists_in_db():
-            raise DenyConnection()
         await self.get_match_info()
         self.sent_initial_info = False
         self.avoid_duplicate_updates = False
@@ -208,8 +199,8 @@ class NationsMatchConsumer(ErrorReportingConsumer):
         return user
 
     @database_sync_to_async
-    def match_exists_in_db(self):
-        return Match.objects.filter(match_id=self.match_info.match_id).exists()
+    def match_exists_in_db(self, match_id):
+        return Match.objects.filter(match_id=match_id).exists()
 
     @database_sync_to_async
     def get_match_and_players_from_db(self):
@@ -223,15 +214,6 @@ class NationsMatchConsumer(ErrorReportingConsumer):
         self.match_info.match = match
         self.match_info.players = players
         self.match_info.match_players = {match_player.player.username: match_player for match_player in match_players}
-        self.match_info.player_count = match.player_count
-        self.match_info.growth_resources = match.growth_resources
-        self.match_info.fixed_initial_player_order = match.fixed_initial_player_order
-        self.match_info.extra_draft_nations = match.extra_draft_nations
-        self.match_info.resource_remainder_tiebreaker = match.resource_remainder_tiebreaker
-        self.match_info.card_draw_limits = match.card_draw_limits
-        self.match_info.weighted_card_draw = match.weighted_card_draw
-        self.match_info.korea_nerf = match.korea_nerf
-        self.match_info.lincoln_nerf = match.lincoln_nerf
         self.match_info.replay_lines = match.replay.strip().splitlines()
         self.match_info.current_player = current_player
         self.match_info.game_over = match.game_over
@@ -459,7 +441,7 @@ class NationsMatchConsumer(ErrorReportingConsumer):
         if self.match_info.replay_lines and self.match_info.state:
             return
         await self.get_match()
-        if not self.match_info.replay_lines and len(await self.get_accepted_players_from_db()) == self.match_info.player_count:
+        if not self.match_info.replay_lines and len(await self.get_accepted_players_from_db()) == self.match_info.match.player_count:
             await self.create_match()
             await self.get_match()
         replay_lines = self.match_info.replay_lines
@@ -506,11 +488,11 @@ class NationsMatchConsumer(ErrorReportingConsumer):
             return
         is_superuser = user.is_superuser
         players = self.match_info.players
-        player_count = self.match_info.player_count
+        player_count = self.match_info.match.player_count
         if is_superuser or (user in players and await self.has_accepted()) or (user not in players and len(players) == player_count):
             return
-        if self.match_info.growth_resources > 0:
-            growth_resources = self.match_info.growth_resources
+        if self.match_info.match.growth_resources > 0:
+            growth_resources = self.match_info.match.growth_resources
         else:
             growth_resources = check_for_int(join_info, 'Growth resources')
             if growth_resources not in (1, 2, 3, 4):
