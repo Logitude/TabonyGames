@@ -1,4 +1,5 @@
 from channels.db import database_sync_to_async, aclose_old_connections
+from channels.exceptions import DenyConnection
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.db import connection, transaction
 from django.urls import reverse
@@ -44,7 +45,56 @@ email_executor = concurrent.futures.ThreadPoolExecutor(max_workers=4, thread_nam
 def send_email(address, subject, body):
     send_mail(subject, body, None, [address])
 
-class NationsConsumer(AsyncJsonWebsocketConsumer):
+class ClientError(Exception):
+    pass
+
+def repr_with_limit(message, limit=512):
+    text = repr(message)
+    if len(text) > limit:
+        return text[:limit] + '...'
+    return text
+
+def check_for_int(value, description):
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise ClientError(f'{description} must be an integer, not {value!r}.')
+    return value
+
+def check_for_str(value, description, max_length=None):
+    if not isinstance(value, str):
+        raise ClientError(f'{description} must be a string, not {value!r}.')
+    if max_length is not None and len(value) > max_length:
+        raise ClientError(f'{description} is longer than {max_length} characters.')
+    return value
+
+class ErrorReportingConsumer(AsyncJsonWebsocketConsumer):
+    def get_username(self):
+        user = self.scope['user']
+        if user.is_authenticated:
+            return user.username
+        return 'an anonymous user'
+
+    async def dispatch(self, message):
+        try:
+            await super().dispatch(message)
+        except ClientError as error:
+            logger.warning(f'Ignored a message from {self.get_username()}: {error} Message: {repr_with_limit(message)}')
+        except Exception as error:
+            error.add_note(f'While handling {repr_with_limit(message)} from {self.get_username()}.')
+            raise
+
+    async def receive(self, text_data=None, bytes_data=None, **kwargs):
+        if not text_data:
+            raise ClientError('Expected a text frame with JSON in it.')
+        await super().receive(text_data=text_data, bytes_data=bytes_data, **kwargs)
+
+    @classmethod
+    async def decode_json(cls, text_data):
+        try:
+            return json.loads(text_data)
+        except json.JSONDecodeError as error:
+            raise ClientError(f'The message is not valid JSON: {error}.') from None
+
+class NationsConsumer(ErrorReportingConsumer):
     async def connect(self):
         user = self.scope['user']
         self.user_group_name = None
@@ -121,12 +171,16 @@ class MatchInfo:
             rules['extra_draft_nations'] = self.extra_draft_nations
         return rules
 
-class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
+class NationsMatchConsumer(ErrorReportingConsumer):
+    REPLAY_COMMANDS = ('round', 'back', 'stay', 'forward', 'to', 'end')
+
     async def connect(self):
         match_id = self.scope['url_route']['kwargs']['match_id']
         self.match_info = MatchInfo(match_id)
         self.replay_info = MatchInfo(match_id)
-        self.get_match_info()
+        if not await self.match_exists_in_db():
+            raise DenyConnection()
+        await self.get_match_info()
         self.sent_initial_info = False
         self.avoid_duplicate_updates = False
         self.avoid_notes_update_feedback = False
@@ -154,11 +208,12 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
         return user
 
     @database_sync_to_async
+    def match_exists_in_db(self):
+        return Match.objects.filter(match_id=self.match_info.match_id).exists()
+
+    @database_sync_to_async
     def get_match_and_players_from_db(self):
-        try:
-            match = Match.objects.get(match_id=self.match_info.match_id)
-        except Match.DoesNotExist:
-            return (None, None, None, None)
+        match = Match.objects.get(match_id=self.match_info.match_id)
         match_players = match.players.all().order_by('pk')
         players = [match_player.player for match_player in match_players][:match.player_count]
         return (match, players, match_players, match.current_player.username)
@@ -389,9 +444,6 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
             nations_match.play()
         except TerminatePlay:
             pass
-        except Exception:
-            import traceback
-            traceback.print_exc()
         log = nations_match.get_log()
         state = nations_match.get_state()
         return (log, state)
@@ -447,7 +499,12 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
         player_count = self.match_info.player_count
         if is_superuser or (user in players and await self.has_accepted()) or (user not in players and len(players) == player_count):
             return
-        growth_resources = self.match_info.growth_resources if self.match_info.growth_resources > 0 else join_info
+        if self.match_info.growth_resources > 0:
+            growth_resources = self.match_info.growth_resources
+        else:
+            growth_resources = check_for_int(join_info, 'Growth resources')
+            if growth_resources not in (1, 2, 3, 4):
+                raise ClientError(f'Growth resources must be from 1 to 4, not {growth_resources}.')
         await self.add_player_to_match_db(self.match_info.match, user, growth_resources)
         await self.get_match_info()
         await self.send_match_info()
@@ -488,11 +545,13 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
         user = self.scope['user']
         if not user.is_authenticated:
             return
+        check_for_str(chat, 'A chat message', max_length=255)
         chat_object = await self.save_chat_to_db(user, chat)
         group_message = {'type': 'chat_message', 'timestamp': chat_object.created.isoformat(), 'player': user.username, 'chat': chat}
         await self.channel_layer.group_send(self.match_group_name, group_message)
 
     async def received_notes(self, notes):
+        check_for_str(notes, 'Notes')
         await self.save_notes_to_db(notes)
         message = {
             'ack_notes': None
@@ -535,7 +594,17 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
                 return None
         return position
 
+    def check_replay_command(self, command):
+        if not isinstance(command, dict) or len(command) != 1:
+            raise ClientError(f'A replay command must be an object with one key, not {command!r}.')
+        ((command_type, command_value),) = command.items()
+        if command_type not in self.REPLAY_COMMANDS:
+            raise ClientError(f'Unknown replay command {command_type!r}.')
+        if command_type in ('round', 'to'):
+            check_for_int(command_value, f'The value of replay command {command_type!r}')
+
     async def received_replay_command(self, command):
+        self.check_replay_command(command)
         if self.replay_info.move_number is None:
             self.replay_info.move_number = self.match_info.move_number
         self.replay_info.move_number = await self.adjust_replay_position(self.replay_info.move_number, command)
@@ -546,6 +615,8 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
         await self.send_replay_info()
 
     async def receive_json(self, content):
+        if content is not None and not isinstance(content, dict):
+            raise ClientError(f'A message must be an object or null, not {type(content).__name__}.')
         await aclose_old_connections()
         await self.get_match_info()
         if content is not None and 'replay' in content:
@@ -561,11 +632,13 @@ class NationsMatchConsumer(AsyncJsonWebsocketConsumer):
         elif 'decline' in content:
             await self.received_decline()
         elif 'move' in content:
-            await self.received_move(content['move'])
+            await self.received_move(check_for_str(content['move'], 'A move'))
         elif 'chat' in content:
             await self.received_chat(content['chat'])
         elif 'notes' in content:
             await self.received_notes(content['notes'])
+        else:
+            raise ClientError(f'Unknown message with keys {sorted(content.keys())}.')
 
     async def state_change_message(self, event):
         if self.avoid_duplicate_updates:

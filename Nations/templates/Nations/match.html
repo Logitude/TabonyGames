@@ -1206,7 +1206,9 @@
         function replay_to(position) {
             document.getElementById('replay-move-number').value = '';
             editing_replay_position = false;
-            send_message({'replay': {'to': position}});
+            if (Number.isInteger(position)) {
+                send_message({'replay': {'to': position}});
+            }
         }
 
         var buttons = {
