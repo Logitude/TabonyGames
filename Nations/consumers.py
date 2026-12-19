@@ -213,8 +213,8 @@ class NationsMatchConsumer(ErrorReportingConsumer):
 
     @database_sync_to_async
     def get_match_and_players_from_db(self):
-        match = Match.objects.get(match_id=self.match_info.match_id)
-        match_players = match.players.all().order_by('pk')
+        match = Match.objects.select_related('current_player').get(match_id=self.match_info.match_id)
+        match_players = match.players.select_related('player').order_by('pk')
         players = [match_player.player for match_player in match_players][:match.player_count]
         return (match, players, match_players, match.current_player.username)
 
@@ -252,9 +252,11 @@ class NationsMatchConsumer(ErrorReportingConsumer):
             match.current_player_order = ' '.join(self.match_info.state['player_order'])
             match.current_round = self.match_info.state['round']
         match.game_over = self.match_info.game_over
+        update_fields = ['replay', 'current_player', 'current_player_order', 'current_round', 'game_over']
         if self.match_info.prev_player != self.match_info.current_player:
             match.new_turn = Now()
-        match.save(update_fields=['replay', 'current_player', 'current_player_order', 'current_round', 'game_over', 'new_turn'])
+            update_fields.append('new_turn')
+        match.save(update_fields=update_fields)
 
     def save_player_info_to_db(self, user):
         match_player = self.match_info.match_players[user.username]
@@ -272,21 +274,26 @@ class NationsMatchConsumer(ErrorReportingConsumer):
 
     @database_sync_to_async
     @transaction.atomic
-    def save_match(self):
+    def save_match(self, creating=False):
         if connection.vendor == 'postgresql':
             with connection.cursor() as cursor:
                 cursor.execute('SET LOCAL synchronous_commit = off')
+        if creating:
+            replay = '\n'.join(self.match_info.replay_lines).strip() + '\n'
+            if not Match.objects.filter(match_id=self.match_info.match_id, replay='').update(replay=replay):
+                return False
         self.save_match_to_db()
         if self.match_info.state is not None:
             for player in self.match_info.players:
                 self.save_player_info_to_db(player)
+        return True
 
     async def get_growth_resources(self, user):
         return self.match_info.match_players[user.username].growth_resources
 
     @database_sync_to_async
     def get_accepted_players_from_db(self):
-        return [player.player.username for player in self.match_info.match.players.filter(accepted=True)]
+        return [player.player.username for player in self.match_info.match.players.filter(accepted=True).select_related('player')]
 
     async def has_accepted(self):
         if not self.scope['user'].is_authenticated:
@@ -339,7 +346,7 @@ class NationsMatchConsumer(ErrorReportingConsumer):
 
     @database_sync_to_async
     def get_chat_log_from_db(self):
-        chats = self.match_info.match.chats.all().order_by('pk')
+        chats = self.match_info.match.chats.select_related('player').order_by('pk')
         chat_log = []
         for chat in chats:
             chat_log.append({'timestamp': chat.created.isoformat(), 'player': chat.player.username, 'message': chat.message})
@@ -480,7 +487,10 @@ class NationsMatchConsumer(ErrorReportingConsumer):
         self.match_info.move_number = self.match_info.state['move_number']
         self.match_info.current_player = self.match_info.state['next_move_player']
         self.match_info.game_over = self.match_info.state['game_over']
-        await self.save_match()
+        if not await self.save_match(creating=True):
+            self.match_info.log = None
+            self.match_info.state = None
+            return
         await self.notify()
 
     async def received_info_request(self):
@@ -760,8 +770,9 @@ class NationsMatchConsumer(ErrorReportingConsumer):
                 self.notify_by_email(current_player_user, False)
         if self.match_info.game_over:
             for player in self.match_info.players:
-                if player.turn_notification_emails:
-                    self.notify_by_email(player, True)
+                user = await self.get_user_from_db(player.username)
+                if user.turn_notification_emails:
+                    self.notify_by_email(user, True)
 
     def notify_by_email(self, user, game_over):
         name = f'Nations match {self.match_info.match_id} email to {user.username} (game_over={game_over})'
