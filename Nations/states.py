@@ -92,10 +92,7 @@ def make_moves(match_id, header, moves):
         if not remaining_moves:
             raise TerminatePlay()
         move = remaining_moves.pop()
-        for option in options:
-            if str(option) == move:
-                move_offered = True
-                return option
+        move_offered = move in options
         return move
 
     replay = '\n'.join(header + [''] + moves[:-1]).strip() + '\n'
