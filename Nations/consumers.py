@@ -13,6 +13,7 @@ from users.models import User, get_deleted_user
 from .models import Match, MatchPlayer, NationsChat
 
 from . import nations
+from .states import get_log_state
 
 import asyncio
 import concurrent.futures
@@ -378,38 +379,18 @@ class NationsMatchConsumer(ErrorReportingConsumer):
         return len(Match.objects.filter(current_player=user, new_turn__gte=archive_threshold)) + len(MatchPlayer.objects.filter(player=user, accepted=False, match__new_turn__gte=archive_threshold))
 
     async def make_move(self, move):
-        next_move = move
-        if self.match_info.state is not None:
-            undo_allowed = self.match_info.state['undo_allowed']
-            if move is not None and move == 'UNDO':
-                if undo_allowed:
-                    self.match_info.replay_lines.pop()
-                    next_move = None
-
-        def move_getter(choice, options, undo_allowed):
-            nonlocal next_move
-            if next_move is None:
-                raise TerminatePlay()
-            option_strings = [str(option) for option in options]
-            if next_move in option_strings:
-                option = options[option_strings.index(next_move)]
-            else:
-                option = next_move
-            next_move = None
-            return option
-
-        replay = '\n'.join(self.match_info.replay_lines).strip() + '\n'
-        nations_match = nations.Match(move_getter=move_getter, replay=replay)
-        try:
-            nations_match.play()
-        except TerminatePlay:
-            pass
-        self.match_info.log = nations_match.get_log()
-        self.match_info.state = nations_match.get_state()
-        if move is not None and move != 'UNDO' and not self.match_info.state['invalid_move']:
-            if '' not in self.match_info.replay_lines:
-                self.match_info.replay_lines.append('')
-            self.match_info.replay_lines.append(move)
+        replay_lines = self.match_info.replay_lines
+        if move == 'UNDO':
+            if self.match_info.state is None or not self.match_info.state['undo_allowed']:
+                raise ClientError('Undo is not allowed now.')
+            replay_lines = replay_lines[:-1]
+        elif move is not None:
+            if '' not in replay_lines:
+                replay_lines = replay_lines + ['']
+            replay_lines = replay_lines + [move]
+        (self.match_info.log, self.match_info.state) = await get_log_state(self.match_info.match_id, replay_lines)
+        if move == 'UNDO' or self.match_info.state['invalid_move'] is None:
+            self.match_info.replay_lines = replay_lines
         self.match_info.move_number = self.match_info.state['move_number']
         if self.replay_info.move_number is not None:
             if self.replay_info.move_number > self.match_info.move_number:
@@ -420,22 +401,7 @@ class NationsMatchConsumer(ErrorReportingConsumer):
         self.match_info.game_over = self.match_info.state['game_over']
 
     async def get_replay_log_state(self):
-        def move_getter(choice, options, undo_allowed):
-            raise TerminatePlay()
-
-        if '' not in self.match_info.replay_lines:
-            index = len(self.match_info.replay_lines)
-        else:
-            index = self.match_info.replay_lines.index('') + 1 + self.replay_info.move_number
-        replay = '\n'.join(self.match_info.replay_lines[:index]).strip() + '\n'
-        nations_match = nations.Match(move_getter=move_getter, replay=replay)
-        try:
-            nations_match.play()
-        except TerminatePlay:
-            pass
-        log = nations_match.get_log()
-        state = nations_match.get_state()
-        return (log, state)
+        return await get_log_state(self.match_info.match_id, self.match_info.replay_lines, self.replay_info.move_number)
 
     async def get_match_info(self):
         if self.match_info.replay_lines and self.match_info.state:
