@@ -69,7 +69,7 @@ class PositionCache:
             self.hits += 1
         accesses = self.misses + self.hits
         if accesses % 100 == 0:
-            logger.info(f'PositionCache accesses: {accesses}, hit rate: {self.hits / accesses * 100.0:.1f}%, entries: {len(self.matches)}, bytes: {self.total_bytes}')
+            logger.warning(f'PositionCache accesses: {accesses}, hit rate: {self.hits / accesses * 100.0:.1f}%, entries: {len(self.matches)}, bytes: {self.total_bytes}')
         return position
 
     def add(self, match_id, header, moves, log, state):
