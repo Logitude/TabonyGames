@@ -54,12 +54,23 @@ class PositionCache:
         self.matches = collections.OrderedDict()
         self.sizes = {}
         self.total_bytes = 0
+        self.misses = 0
+        self.hits = 0
 
     def get(self, match_id, header, moves):
         if match_id not in self.matches:
-            return None
-        self.matches.move_to_end(match_id)
-        return self.matches[match_id].get(header, moves)
+            position = None
+        else:
+            self.matches.move_to_end(match_id)
+            position = self.matches[match_id].get(header, moves)
+        if position is None:
+            self.misses += 1
+        else:
+            self.hits += 1
+        accesses = self.misses + self.hits
+        if accesses % 100 == 0:
+            logger.info(f'PositionCache accesses: {accesses}, hit rate: {self.hits / accesses * 100.0:.1f}%, entries: {len(self.matches)}, bytes: {self.total_bytes}')
+        return position
 
     def add(self, match_id, header, moves, log, state):
         match = self.matches.get(match_id)
