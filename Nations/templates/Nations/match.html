@@ -1943,6 +1943,13 @@
                         );
                         image.addEventListener('error', (event) =>
                             {
+                                {% if IN_PRODUCTION %}
+                                    const static_prefix = '{% get_static_prefix %}';
+                                    if (event.target.src.startsWith(static_prefix)) {
+                                        event.target.src = '/static/' + event.target.src.slice(static_prefix.length);
+                                        return;
+                                    }
+                                {% endif %}
                                 event.target.image_load_timeout *= 10;
                                 const this_image = event.target;
                                 const timeout = this_image.image_load_timeout;

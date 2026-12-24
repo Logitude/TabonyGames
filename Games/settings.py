@@ -168,10 +168,11 @@ if IN_PRODUCTION:
     TIME_ZONE = 'UTC'
 USE_TZ = True
 
-STATIC_URL = '/static/'
 if IN_PRODUCTION:
+    STATIC_URL = 'https://tabony-games.b-cdn.net/static/'
     STATIC_ROOT = BASE_DIR.parent.parent.parent.parent / 'public' / 'static'
 else:
+    STATIC_URL = '/static/'
     STATIC_ROOT = BASE_DIR / 'static'
     STATICFILES_DIRS = [
         BASE_DIR / 'Games' / 'static',
