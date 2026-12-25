@@ -1,6 +1,5 @@
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
-from django.conf import settings
 from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib.auth.decorators import login_required
 from django.utils.timezone import make_aware
@@ -26,10 +25,7 @@ def number_of_turns(user):
     return len(Match.objects.filter(current_player=user, new_turn__gte=archive_threshold)) + len(MatchPlayer.objects.filter(player=user, accepted=False, match__new_turn__gte=archive_threshold))
 
 def home(request):
-    return render(request, 'Nations/home.html', {
-        'IN_PRODUCTION': settings.IN_PRODUCTION,
-        'turns': number_of_turns(request.user)
-    })
+    return render(request, 'Nations/home.html')
 
 @login_required
 def create_match(request):
@@ -41,8 +37,6 @@ def create_match(request):
     else:
         form = CreateMatchForm()
     return render(request, 'Nations/create.html', {
-        'IN_PRODUCTION': settings.IN_PRODUCTION,
-        'turns': number_of_turns(request.user),
         'form': form
     })
 
@@ -83,8 +77,6 @@ def confirm_create_match(request):
             async_to_sync(get_channel_layer().group_send)(f'nations_notifications_{user.pk}', {'type': 'new_turn'})
         return redirect('Nations:match', pk=match.match_id)
     return render(request, 'Nations/confirm_create.html', {
-        'IN_PRODUCTION': settings.IN_PRODUCTION,
-        'turns': number_of_turns(request.user),
         'data': data
     })
 
@@ -175,8 +167,6 @@ def open_matches(request):
         else:
             open_matches.append(match)
     return render(request, 'Nations/open_matches.html', {
-        'IN_PRODUCTION': settings.IN_PRODUCTION,
-        'turns': number_of_turns(request.user),
         'invited_matches': invited_matches,
         'open_matches': open_matches,
         'joined_matches': joined_matches,
@@ -189,8 +179,6 @@ def matches(request):
     match_query = Match.objects.filter(game_over=False, new_turn__gte=archive_threshold).exclude(current_player=no_one).order_by('-new_turn')
     matches = [MatchProperties(match) for match in match_query]
     return render(request, 'Nations/matches.html', {
-        'IN_PRODUCTION': settings.IN_PRODUCTION,
-        'turns': number_of_turns(request.user),
         'ongoing_matches': matches
     })
 
@@ -199,8 +187,6 @@ def completed_matches(request):
     match_query = Match.objects.filter(game_over=True, new_turn__gte=archive_threshold).order_by('-new_turn')
     matches = [MatchProperties(match) for match in match_query]
     return render(request, 'Nations/completed_matches.html', {
-        'IN_PRODUCTION': settings.IN_PRODUCTION,
-        'turns': number_of_turns(request.user),
         'completed_matches': matches
     })
 
@@ -232,8 +218,6 @@ def my_matches(request):
     other_matches.sort(key=MatchProperties.new_turn.fget, reverse=True)
     completed_matches.sort(key=MatchProperties.new_turn.fget, reverse=True)
     return render(request, 'Nations/my_matches.html', {
-        'IN_PRODUCTION': settings.IN_PRODUCTION,
-        'turns': number_of_turns(request.user),
         'invited_matches': invited_matches,
         'my_turn_matches': my_turn_matches,
         'open_matches': open_matches,
@@ -242,10 +226,7 @@ def my_matches(request):
     })
 
 def archive(request):
-    return render(request, 'Nations/archive.html', {
-        'IN_PRODUCTION': settings.IN_PRODUCTION,
-        'turns': number_of_turns(request.user)
-    })
+    return render(request, 'Nations/archive.html')
 
 def archive_open(request):
     user = request.user
@@ -273,8 +254,6 @@ def archive_open(request):
         else:
             open_matches.append(match)
     return render(request, 'Nations/archive_open.html', {
-        'IN_PRODUCTION': settings.IN_PRODUCTION,
-        'turns': number_of_turns(request.user),
         'invited_matches': invited_matches,
         'open_matches': open_matches,
         'joined_matches': joined_matches,
@@ -287,8 +266,6 @@ def archive_ongoing(request):
     match_query = Match.objects.filter(game_over=False, new_turn__lt=archive_threshold).exclude(current_player=no_one).order_by('-new_turn')
     matches = [MatchProperties(match) for match in match_query]
     return render(request, 'Nations/archive_ongoing.html', {
-        'IN_PRODUCTION': settings.IN_PRODUCTION,
-        'turns': number_of_turns(request.user),
         'ongoing_matches': matches
     })
 
@@ -297,8 +274,6 @@ def archive_completed(request):
     match_query = Match.objects.filter(game_over=True, new_turn__lt=archive_threshold).order_by('-match_id')
     matches = [MatchProperties(match) for match in match_query]
     return render(request, 'Nations/archive_completed.html', {
-        'IN_PRODUCTION': settings.IN_PRODUCTION,
-        'turns': number_of_turns(request.user),
         'completed_matches': matches
     })
 
@@ -330,8 +305,6 @@ def archive_mine(request):
     other_matches.sort(key=MatchProperties.new_turn.fget, reverse=True)
     completed_matches.sort(key=MatchProperties.new_turn.fget, reverse=True)
     return render(request, 'Nations/archive_mine.html', {
-        'IN_PRODUCTION': settings.IN_PRODUCTION,
-        'turns': number_of_turns(request.user),
         'invited_matches': invited_matches,
         'my_turn_matches': my_turn_matches,
         'open_matches': open_matches,
@@ -355,8 +328,6 @@ def match(request, pk):
     except (TypeError, ValueError):
         initial_replay_position = None
     return render(request, 'Nations/match.html', {
-        'IN_PRODUCTION': settings.IN_PRODUCTION,
-        'turns': number_of_turns(request.user),
         'match': match_properties,
         'player_preferences': preferences,
         'abbrs': nations.abbr.abbrs,
@@ -367,8 +338,6 @@ def match(request, pk):
 def tournaments(request):
     tournaments = Tournament.objects.order_by('-pk')
     return render(request, 'Nations/tournaments.html', {
-        'IN_PRODUCTION': settings.IN_PRODUCTION,
-        'turns': number_of_turns(request.user),
         'tournaments': tournaments
     })
 
@@ -377,8 +346,6 @@ def tournament(request, pk):
     match_query = tournament.matches.order_by('match_id')
     matches = [MatchProperties(match) for match in match_query]
     return render(request, 'Nations/tournament.html', {
-        'IN_PRODUCTION': settings.IN_PRODUCTION,
-        'turns': number_of_turns(request.user),
         'tournament': tournament,
         'matches': matches
     })
@@ -396,8 +363,6 @@ def create_tournament(request):
     else:
         form = CreateTournamentForm()
     return render(request, 'Nations/tournament_create.html', {
-        'IN_PRODUCTION': settings.IN_PRODUCTION,
-        'turns': number_of_turns(request.user),
         'form': form
     })
 
@@ -422,8 +387,6 @@ def manage_tournament(request, pk):
     else:
         form = ManageTournamentForm(instance=tournament)
     return render(request, 'Nations/tournament_manage.html', {
-        'IN_PRODUCTION': settings.IN_PRODUCTION,
-        'turns': number_of_turns(request.user),
         'form': form,
         'tournament': tournament,
         'authorized': authorized
@@ -510,20 +473,17 @@ def tournament_csv(request, pk):
     return response
 
 def stats(request):
-    return render(request, 'Nations/stats.html', {
-        'IN_PRODUCTION': settings.IN_PRODUCTION,
-        'turns': number_of_turns(request.user)
-    })
+    return render(request, 'Nations/stats.html')
 
 @login_required
 def completed_matches_replays(request):
     matches = Match.objects.filter(game_over=True).order_by('match_id')
     filename = f'completed_matches_{len(matches)}.tar.gz'
     response = HttpResponse(content_type='application/gzip', headers={'Content-Disposition': f'attachment; filename={filename}'})
-    tar = tarfile.open(filename, 'w|gz', fileobj=response)
-    for match in matches:
-        replay_buffer = io.BytesIO(match.replay.encode())
-        tarinfo = tarfile.TarInfo(f'match{match.match_id:08d}.replay')
-        tarinfo.size = replay_buffer.getbuffer().nbytes
-        tar.addfile(tarinfo, fileobj=replay_buffer)
+    with tarfile.open(filename, 'w|gz', fileobj=response) as tar:
+        for match in matches:
+            replay_buffer = io.BytesIO(match.replay.encode())
+            tarinfo = tarfile.TarInfo(f'match{match.match_id:08d}.replay')
+            tarinfo.size = replay_buffer.getbuffer().nbytes
+            tar.addfile(tarinfo, fileobj=replay_buffer)
     return response

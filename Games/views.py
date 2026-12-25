@@ -3,36 +3,20 @@ from django.shortcuts import render, redirect
 from django.contrib.auth import login, authenticate
 from django.contrib.sites.models import Site
 from django.core.mail import send_mail
-from django.contrib.auth.models import Group
-from django.http import HttpResponse, Http404
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import logout
 from django.contrib import messages
-from django.utils.timezone import make_aware
 
-from users.models import User, is_superuser
-from Nations.models import NationsPreferences, Match as NationsMatch, MatchPlayer as NationsMatchPlayer
+from Nations.models import NationsPreferences
 from Nations.forms import NationsPreferencesForm
 from Games.forms import UserCreationFormWithEmail, ProfileSettings
 
-import datetime
 import logging
 
 logger = logging.getLogger(__name__)
 
-def number_of_turns(user):
-    if not user.is_authenticated:
-        return {'Nations': 0}
-    archive_threshold = make_aware(datetime.datetime.now() - datetime.timedelta(days=7))
-    return {
-        'Nations': len(NationsMatch.objects.filter(current_player=user, new_turn__gte=archive_threshold)) + len(NationsMatchPlayer.objects.filter(player=user, accepted=False, match__new_turn__gte=archive_threshold))
-    }
-
 def home(request):
-    return render(request, 'home.html', {
-        'IN_PRODUCTION': settings.IN_PRODUCTION,
-        'turns': number_of_turns(request.user)
-    })
+    return render(request, 'home.html')
 
 def welcome(user):
     hostname = Site.objects.get_current().domain
@@ -71,7 +55,6 @@ def sign_up(request):
     else:
         form = UserCreationFormWithEmail()
     return render(request, 'registration/signup.html', {
-        'IN_PRODUCTION': settings.IN_PRODUCTION,
         'form': form
     })
 
@@ -101,7 +84,6 @@ def profile(request):
         form = ProfileSettings(instance=request.user)
         nations_form = NationsPreferencesForm(instance=nations_preferences)
     return render(request, 'registration/profile.html', {
-        'IN_PRODUCTION': settings.IN_PRODUCTION,
         'help_email_address': settings.HELP_EMAIL,
         'form': form,
         'nations_form': nations_form

@@ -57,7 +57,7 @@
             }
         </style>
     {% endif %}
-    <title>{% if turns %}({{ turns }}) {% endif %}Nations</title>
+    <title>{% if turns.Nations %}({{ turns.Nations }}) {% endif %}Nations</title>
 </head>
 <body{% if user.dark_mode %} style="background-color: #303030;"{% endif %}>
     <nav class="navbar navbar-expand-lg" style="background-color: {% if user.dark_mode %}#505050{% else %}#f0f0f0{% endif %}; border-bottom: 2px solid black;">
@@ -68,7 +68,7 @@
             <div class="navbar-nav">
                 {% if user.is_authenticated %}
                     <span class="navbar-text py-0 me-3">Welcome, {{ user.username }}!</span>
-                    <a id="my_matches_link" class="nav-link py-0" href="{% url 'Nations:my_matches' %}">({{ turns }}) Matches</a>
+                    <a id="my_matches_link" class="nav-link py-0" href="{% url 'Nations:my_matches' %}">({{ turns.Nations }}) Matches</a>
                     <a class="nav-link py-0" href="{% url 'profile' %}">Settings <span style="background-color: #303030; color: #d0d0d0;">&lt;-Dark Mode</span></a>
                     <a class="nav-link py-0" href="{% url 'logout' %}">Log Out</a>
                 {% else %}
@@ -132,7 +132,7 @@
                 var info_socket_open = false;
                 var reopen_timer = null;
                 var reopen_timeout = 200;
-                var page_title = '{% if turns %}({{ turns }}) {% endif %}Nations';
+                var page_title = '{% if turns.Nations %}({{ turns.Nations }}) {% endif %}Nations';
 
                 function set_page_title(event) {
                     document.title = page_title;

@@ -1383,7 +1383,7 @@
         var move_reply_timer = null;
         const move_reply_timeout = 3000;
         var notes_timer = null;
-        var page_title = '{% if turns %}({{ turns }}) {% endif %}Nations';
+        var page_title = '{% if turns.Nations %}({{ turns.Nations }}) {% endif %}Nations';
 
         function set_page_title(event) {
             document.title = page_title;
