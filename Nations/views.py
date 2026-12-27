@@ -3,7 +3,7 @@ from channels.layers import get_channel_layer
 from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib.auth.decorators import login_required
 from django.utils.timezone import make_aware
-from django.core.exceptions import ObjectDoesNotExist
+from django.db.models import OuterRef, Prefetch, Subquery
 from django.http import HttpResponse
 
 from users.models import User, get_deleted_user
@@ -22,7 +22,7 @@ def number_of_turns(user):
     if not user.is_authenticated:
         return 0
     archive_threshold = make_aware(datetime.datetime.now() - datetime.timedelta(days=7))
-    return len(Match.objects.filter(current_player=user, new_turn__gte=archive_threshold)) + len(MatchPlayer.objects.filter(player=user, accepted=False, match__new_turn__gte=archive_threshold))
+    return Match.objects.filter(current_player=user, new_turn__gte=archive_threshold).count() + MatchPlayer.objects.filter(player=user, accepted=False, match__new_turn__gte=archive_threshold).count()
 
 def home(request):
     return render(request, 'Nations/home.html')
@@ -80,6 +80,14 @@ def confirm_create_match(request):
         'data': data
     })
 
+def for_match_properties(match_query):
+    return match_query.defer('replay').select_related('current_player').prefetch_related(Prefetch('players', queryset=MatchPlayer.objects.select_related('player').order_by('pk')))
+
+def for_player_match_properties(match_player_query):
+    last_chat = NationsChat.objects.filter(match=OuterRef('pk')).order_by('-pk').values('pk')[:1]
+    match_query = for_match_properties(Match.objects.annotate(last_chat_id=Subquery(last_chat)))
+    return match_player_query.prefetch_related(Prefetch('match', queryset=match_query))
+
 class MatchProperties:
     growth_resources_descriptions = {
         1: 'Emperor',
@@ -114,23 +122,18 @@ class MatchProperties:
         if match.lincoln_nerf:
             house_rules.append('Lincoln Nerf')
         self.house_rules = ', '.join(house_rules)
-        players = match.players.order_by('pk')
+        players = match.players.all()
         self.players = [player.player.username for player in players]
-        self.current_player = match.current_player.username if match.replay.strip() and not match.game_over else None
+        in_progress = not match.game_over and match.player_count == sum(player.accepted for player in players)
+        self.current_player = match.current_player.username if in_progress else None
         self.invited = [player.player.username for player in players if not player.accepted]
         self.full = len(players) == match.player_count
         self.game_over = match.game_over
         self._new_turn = match.new_turn
         self.new_turn_iso = match.new_turn.isoformat()
         self.last_chat_seen = True
-        if match_player is not None:
-            try:
-                last_chat = match.chats.latest('pk')
-            except ObjectDoesNotExist:
-                last_chat = None
-            if last_chat is not None:
-                last_chat_id = last_chat.pk
-                self.last_chat_seen = last_chat_id <= match_player.last_chat
+        if match_player is not None and match.last_chat_id is not None:
+            self.last_chat_seen = match.last_chat_id <= match_player.last_chat
 
     def get_match_id(self):
         return self._match_id
@@ -149,7 +152,7 @@ def open_matches(request):
         username = ''
     no_one = get_deleted_user()
     archive_threshold = make_aware(datetime.datetime.now() - datetime.timedelta(days=7))
-    match_query = Match.objects.filter(game_over=False, current_player=no_one, new_turn__gte=archive_threshold).order_by('match_id')
+    match_query = for_match_properties(Match.objects.filter(game_over=False, current_player=no_one, new_turn__gte=archive_threshold).order_by('match_id'))
     matches = [MatchProperties(match) for match in match_query]
     invited_matches = []
     open_matches = []
@@ -176,7 +179,7 @@ def open_matches(request):
 def matches(request):
     no_one = get_deleted_user()
     archive_threshold = make_aware(datetime.datetime.now() - datetime.timedelta(days=7))
-    match_query = Match.objects.filter(game_over=False, new_turn__gte=archive_threshold).exclude(current_player=no_one).order_by('-new_turn')
+    match_query = for_match_properties(Match.objects.filter(game_over=False, new_turn__gte=archive_threshold).exclude(current_player=no_one).order_by('-new_turn'))
     matches = [MatchProperties(match) for match in match_query]
     return render(request, 'Nations/matches.html', {
         'ongoing_matches': matches
@@ -184,7 +187,7 @@ def matches(request):
 
 def completed_matches(request):
     archive_threshold = make_aware(datetime.datetime.now() - datetime.timedelta(days=7))
-    match_query = Match.objects.filter(game_over=True, new_turn__gte=archive_threshold).order_by('-new_turn')
+    match_query = for_match_properties(Match.objects.filter(game_over=True, new_turn__gte=archive_threshold).order_by('-new_turn'))
     matches = [MatchProperties(match) for match in match_query]
     return render(request, 'Nations/completed_matches.html', {
         'completed_matches': matches
@@ -194,7 +197,7 @@ def completed_matches(request):
 def my_matches(request):
     username = request.user.username
     archive_threshold = make_aware(datetime.datetime.now() - datetime.timedelta(days=7))
-    match_query = MatchPlayer.objects.filter(player=request.user, match__new_turn__gte=archive_threshold)
+    match_query = for_player_match_properties(MatchPlayer.objects.filter(player=request.user, match__new_turn__gte=archive_threshold))
     matches = [MatchProperties(match_player.match, match_player) for match_player in match_query]
     invited_matches = []
     my_turn_matches = []
@@ -236,7 +239,7 @@ def archive_open(request):
         username = ''
     no_one = get_deleted_user()
     archive_threshold = make_aware(datetime.datetime.now() - datetime.timedelta(days=7))
-    match_query= Match.objects.filter(game_over=False, current_player=no_one, new_turn__lt=archive_threshold).order_by('-match_id')
+    match_query = for_match_properties(Match.objects.filter(game_over=False, current_player=no_one, new_turn__lt=archive_threshold).order_by('-match_id'))
     matches = [MatchProperties(match) for match in match_query]
     invited_matches = []
     open_matches = []
@@ -263,7 +266,7 @@ def archive_open(request):
 def archive_ongoing(request):
     no_one = get_deleted_user()
     archive_threshold = make_aware(datetime.datetime.now() - datetime.timedelta(days=7))
-    match_query = Match.objects.filter(game_over=False, new_turn__lt=archive_threshold).exclude(current_player=no_one).order_by('-new_turn')
+    match_query = for_match_properties(Match.objects.filter(game_over=False, new_turn__lt=archive_threshold).exclude(current_player=no_one).order_by('-new_turn'))
     matches = [MatchProperties(match) for match in match_query]
     return render(request, 'Nations/archive_ongoing.html', {
         'ongoing_matches': matches
@@ -271,7 +274,7 @@ def archive_ongoing(request):
 
 def archive_completed(request):
     archive_threshold = make_aware(datetime.datetime.now() - datetime.timedelta(days=7))
-    match_query = Match.objects.filter(game_over=True, new_turn__lt=archive_threshold).order_by('-match_id')
+    match_query = for_match_properties(Match.objects.filter(game_over=True, new_turn__lt=archive_threshold).order_by('-match_id'))
     matches = [MatchProperties(match) for match in match_query]
     return render(request, 'Nations/archive_completed.html', {
         'completed_matches': matches
@@ -281,7 +284,7 @@ def archive_completed(request):
 def archive_mine(request):
     username = request.user.username
     archive_threshold = make_aware(datetime.datetime.now() - datetime.timedelta(days=7))
-    match_query = MatchPlayer.objects.filter(player=request.user, match__new_turn__lt=archive_threshold)
+    match_query = for_player_match_properties(MatchPlayer.objects.filter(player=request.user, match__new_turn__lt=archive_threshold))
     matches = [MatchProperties(match_player.match, match_player) for match_player in match_query]
     invited_matches = []
     my_turn_matches = []
@@ -313,7 +316,7 @@ def archive_mine(request):
     })
 
 def match(request, pk):
-    match = get_object_or_404(Match, match_id=pk)
+    match = get_object_or_404(for_match_properties(Match.objects), match_id=pk)
     match_properties = MatchProperties(match)
     user = request.user
     if user.is_authenticated:
@@ -343,7 +346,7 @@ def tournaments(request):
 
 def tournament(request, pk):
     tournament = get_object_or_404(Tournament, pk=pk)
-    match_query = tournament.matches.order_by('match_id')
+    match_query = for_match_properties(tournament.matches.order_by('match_id'))
     matches = [MatchProperties(match) for match in match_query]
     return render(request, 'Nations/tournament.html', {
         'tournament': tournament,

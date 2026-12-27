@@ -115,7 +115,7 @@ class NationsConsumer(ErrorReportingConsumer):
         if not user.is_authenticated:
             return 0
         archive_threshold = make_aware(datetime.datetime.now() - datetime.timedelta(days=7))
-        return len(Match.objects.filter(current_player=user, new_turn__gte=archive_threshold)) + len(MatchPlayer.objects.filter(player=user, accepted=False, match__new_turn__gte=archive_threshold))
+        return Match.objects.filter(current_player=user, new_turn__gte=archive_threshold).count() + MatchPlayer.objects.filter(player=user, accepted=False, match__new_turn__gte=archive_threshold).count()
 
     async def new_turn(self, event):
         await self.send_turns_info()
@@ -376,7 +376,7 @@ class NationsMatchConsumer(ErrorReportingConsumer):
         if not user.is_authenticated:
             return 0
         archive_threshold = make_aware(datetime.datetime.now() - datetime.timedelta(days=7))
-        return len(Match.objects.filter(current_player=user, new_turn__gte=archive_threshold)) + len(MatchPlayer.objects.filter(player=user, accepted=False, match__new_turn__gte=archive_threshold))
+        return Match.objects.filter(current_player=user, new_turn__gte=archive_threshold).count() + MatchPlayer.objects.filter(player=user, accepted=False, match__new_turn__gte=archive_threshold).count()
 
     async def make_move(self, move):
         replay_lines = self.match_info.replay_lines
