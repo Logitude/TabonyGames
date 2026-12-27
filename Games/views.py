@@ -6,6 +6,7 @@ from django.core.mail import send_mail
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import logout
 from django.contrib import messages
+from django.http import HttpResponse
 
 from Nations.models import NationsPreferences
 from Nations.forms import NationsPreferencesForm
