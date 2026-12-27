@@ -5,6 +5,7 @@ from django.contrib.auth.forms import UserCreationForm
 class UserCreationFormWithEmail(UserCreationForm):
     email = forms.EmailField(required=True, label='Email', help_text='Required.')
     accept_cookies = forms.BooleanField(required=True, label='I agree to store cookies from this site on my devices in order to retain my login.', help_text='Required.', widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
+    accept_public_record = forms.BooleanField(required=True, label='I agree that my matches and chats on this site will be considered public record and not deleted. (Upon request, you can have your email removed and account deactivated.)', help_text='Required.', widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
 
     class Meta:
         model = User

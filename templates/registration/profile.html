@@ -16,6 +16,7 @@
                 Email address: {{ user.email }}
                 <ul>
                     <li>To change the email address for your account, you will need to email a request to <a href="mailto:{{ help_email_address }}">{{ help_email_address }}</a></li>
+                    <li>Upon request, I will remove your email address and deactivate your account. Please consider your matches and chats to be public record.</li>
                 </ul>
             </li>
             <li><a href="{% url 'password_change' %}">Change password</a></li>
@@ -31,8 +32,10 @@
                             <div class="form-group">
                                 <div class="col-sm-6 px-0">
                                     {% if field.field.widget.attrs.class == 'form-check-input' %}
-                                        {% render_field field %}
-                                        <label class="form-check-label" for="id_{{ field.name }}">{{ field.label }}</label>
+                                        <div class="form-check">
+                                            {% render_field field %}
+                                            <label class="form-check-label" for="id_{{ field.name }}">{{ field.label }}</label>
+                                        </div>
                                     {% elif field.field.widget.attrs.class == 'form-select' %}
                                         <div class="form-floating">
                                             {% render_field field %}
@@ -62,8 +65,10 @@
                             <div class="form-group">
                                 <div class="col-sm-6 px-0">
                                     {% if field.field.widget.attrs.class == 'form-check-input' %}
-                                        {% render_field field %}
-                                        <label class="form-check-label" for="id_{{ field.name }}">{{ field.label }}</label>
+                                        <div class="form-check">
+                                            {% render_field field %}
+                                            <label class="form-check-label" for="id_{{ field.name }}">{{ field.label }}</label>
+                                        </div>
                                     {% elif field.field.widget.attrs.class == 'form-select' %}
                                         <div class="form-floating">
                                             {% render_field field %}

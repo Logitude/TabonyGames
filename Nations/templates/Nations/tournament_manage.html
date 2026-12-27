@@ -18,8 +18,10 @@
                                 {% if field.field.widget.attrs.class == 'form-check-input' %}
                                     <div class="col-9 px-0">
                                         <div class="row">
-                                            {% render_field field %}
-                                            <label class="form-check-label" for="id_{{ field.name }}">{{ field.label }}</label>
+                                            <div class="form-check">
+                                                {% render_field field %}
+                                                <label class="form-check-label" for="id_{{ field.name }}">{{ field.label }}</label>
+                                            </div>
                                         </div>
                                     </div>
                                 {% elif field.field.widget.attrs.class == 'form-select' %}
