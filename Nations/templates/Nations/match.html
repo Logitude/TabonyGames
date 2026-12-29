@@ -2012,7 +2012,7 @@
             var draw = game_canvas.draw_canvas.getContext('2d');
             if (zooming && !image_name.endsWith('_S_GE')) {
                 var card = image_name;
-                if (card.endsWith('_GE')) {
+                if (card.endsWith('_GE') && card.slice(0, -3) in abbrs) {
                     card = card.slice(0, -3);
                 }
                 if (card == 'TurmoilBig') {
