@@ -80,6 +80,12 @@ class CreateMatchForm(forms.Form):
         initial=True,
         widget=forms.CheckboxInput(attrs={'class': 'form-check-input', 'onkeydown': 'return event.key != \'Enter\';'})
     )
+    save_house_rule_defaults = forms.BooleanField(
+        required=False,
+        label='Save the above house rule selections (excluding fixed turn order) as my defaults.',
+        initial=False,
+        widget=forms.CheckboxInput(attrs={'class': 'form-check-input', 'onkeydown': 'return event.key != \'Enter\';'})
+    )
 
     def clean(self):
         player_fields = ('player1', 'player2', 'player3', 'player4', 'player5', 'player6')
@@ -143,7 +149,7 @@ class ManageTournamentForm(forms.ModelForm):
 class NationsPreferencesForm(forms.ModelForm):
     class Meta:
         model = NationsPreferences
-        exclude = ('player', 'colors', 'symbols')
+        fields = ()
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

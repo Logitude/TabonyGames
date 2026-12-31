@@ -7,7 +7,7 @@ from django.db.models import OuterRef, Prefetch, Subquery
 from django.http import HttpResponse
 
 from users.models import User, get_deleted_user
-from .models import Match, MatchPlayer, Tournament, NationsPreferences, NationsChat
+from .models import Match, MatchPlayer, Tournament, NationsPreferences, NationsChat, house_rule_fields
 from .forms import CreateMatchForm, CreateTournamentForm, ManageTournamentForm
 
 from . import nations
@@ -32,10 +32,13 @@ def create_match(request):
     if request.method == 'POST':
         form = CreateMatchForm(request.POST)
         if form.is_valid():
+            if form.cleaned_data.get('save_house_rule_defaults'):
+                NationsPreferences.objects.update_or_create(player=request.user, defaults={field: form.cleaned_data.get(field) for field in house_rule_fields})
             request.session['match_options'] = json.dumps(form.cleaned_data)
             return redirect('Nations:confirm_create')
     else:
-        form = CreateMatchForm()
+        preferences = NationsPreferences.objects.get_or_create(player=request.user)[0]
+        form = CreateMatchForm(initial={field: getattr(preferences, field) for field in house_rule_fields})
     return render(request, 'Nations/create.html', {
         'form': form
     })
@@ -76,6 +79,10 @@ def confirm_create_match(request):
         for user in users_to_notify:
             async_to_sync(get_channel_layer().group_send)(f'nations_notifications_{user.pk}', {'type': 'new_turn'})
         return redirect('Nations:match', pk=match.match_id)
+    data['rules_as_written'] = True
+    for field in house_rule_fields:
+        if data[field]:
+            data['rules_as_written'] = False
     return render(request, 'Nations/confirm_create.html', {
         'data': data
     })

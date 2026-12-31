@@ -59,10 +59,23 @@ class NationsChat(models.Model):
 
 color_choices = ('Pink', 'Blue', 'Yellow', 'Orange', 'Green', 'Cyan', 'Red', 'Purple')
 
+house_rule_fields = (
+    'extra_draft_nations',
+    'resource_remainder_tiebreaker',
+    'weighted_card_draw',
+    'korea_nerf',
+    'lincoln_nerf',
+)
+
 class NationsPreferences(models.Model):
     player = models.ForeignKey(User, on_delete=models.CASCADE)
     colors = models.CharField(max_length=255, default=', '.join(color_choices))
     symbols = models.BooleanField(default=False)
+    extra_draft_nations = models.IntegerField(default=1)
+    resource_remainder_tiebreaker = models.BooleanField(default=True)
+    weighted_card_draw = models.BooleanField(default=True)
+    korea_nerf = models.BooleanField(default=True)
+    lincoln_nerf = models.BooleanField(default=True)
 
     def __str__(self):
         maybe_with_symbols = 'with symbols' if self.symbols else 'without symbols'

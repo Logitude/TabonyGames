@@ -71,11 +71,20 @@
                     {% endif %}
                     </span></p>
                 {% endif %}
-                {% if not data.fixed_initial_player_order and not data.extra_draft_nations and not data.resource_remainder_tiebreaker and not data.resource_remainder_tiebreaker and not data.weighted_card_draw and not data.korea_nerf and not data.lincoln_nerf %}
+                {% if not data.fixed_initial_player_order and data.rules_as_written %}
+                    {% if data.save_house_rule_defaults %}
+                        <p class="my-0 fw-bold text-primary">Saved the below as your default house rules:</p>
+                    {% endif %}
                     <p class="my-0">No house rules are active. (<span class="fw-bold">Rules as written.</span>)</p>
                 {% endif %}
                 {% if data.fixed_initial_player_order %}
                     <p class="my-0">The <span class="fw-bold">first round player order</span> will be <span class="fw-bold">fixed</span> to the above order. (The last player is first to draft a nation, as usual.)</p>
+                    {% if data.rules_as_written and data.save_house_rule_defaults %}
+                        <p class="my-0 fw-bold text-primary">Saved other house rules as off by default for you.</p>
+                    {% endif %}
+                {% endif %}
+                {% if not data.rules_as_written and data.save_house_rule_defaults %}
+                    <p class="my-0 fw-bold text-primary">Saved the below as your default house rules:</p>
                 {% endif %}
                 {% if data.extra_draft_nations %}
                     {% if data.extra_draft_nations == -1 %}
